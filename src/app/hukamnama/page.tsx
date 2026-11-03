@@ -16,102 +16,108 @@ export const metadata: Metadata = {
 // request is the right trade for always showing today's reading.
 export const dynamic = "force-dynamic";
 
-type HukamnamaLine = {
-  line: {
-    id: string;
-    gurmukhi: { unicode: string };
-  };
-};
-
-type HukamnamaResponse = {
-  date: {
-    gregorian: { month: string; date: number; year: number; day: string };
-    // The API already publishes the Nanakshahi date in Gurmukhi, so Punjabi
-    // readers get a real Nanakshahi date rather than a transliterated
-    // Gregorian one.
-    nanakshahi?: {
-      punjabi?: { month: string; date: string; year: string; day: string };
+type BaniDbResponse = {
+  /** False when the source is serving an older reading than today's. */
+  isLatest: boolean;
+  date: { gregorian: { month: number; date: number; year: number } };
+  shabads: {
+    shabadInfo: {
+      pageNo: number;
+      raag?: { unicode: string | null };
+      writer?: { english: string | null };
     };
-  };
-  hukamnamainfo: {
-    pageno: number;
-    writer?: { unicode: string };
-    raag?: { unicode: string };
-  };
-  hukamnama: HukamnamaLine[];
-  error: boolean;
+    verses: {
+      verse: { unicode: string };
+      pageNo: number;
+      lineNo: number | null;
+    }[];
+  }[];
 };
 
-// Public Gurbani API run by GurbaniNow (https://gurbaninow.com), used only
-// to identify which verses make up today's Hukamnama (its own
-// translations aren't used -- see matchVersesInOrder, which looks each
-// line up in our own phrase/translations tables instead).
-async function getHukamnama(): Promise<HukamnamaResponse | null> {
+// BaniDB (https://api.banidb.com), the Gurbani database behind
+// SikhiToTheMax, maintained by the Khalis Foundation. Used only to identify
+// which verses make up today's reading -- its own translations aren't used.
+// Each line is looked up in our own phrase/translations tables instead; see
+// matchVersesInOrder.
+//
+// Replaced GurbaniNow, which stopped publishing: its /today endpoint began
+// returning HTTP 500 while a stale copy stayed in its CDN, so the page went
+// on showing a days-old reading as though it were current. BaniDB also
+// gives a line number per verse, which removes the guesswork described in
+// matchVersesInOrder, and its text matches ours exactly rather than
+// approximately.
+async function getHukamnama(): Promise<BaniDbResponse | null> {
   try {
-    const res = await fetch("https://api.gurbaninow.com/v2/hukamnama/today", {
+    const res = await fetch("https://api.banidb.com/v2/hukamnamas/today", {
       cache: "no-store",
     });
     if (!res.ok) return null;
-    const data: HukamnamaResponse = await res.json();
-    if (data.error) return null;
+    const data: BaniDbResponse = await res.json();
+    if (!data?.shabads?.length) return null;
     return data;
   } catch {
     return null;
   }
 }
 
+// The source gives only a date, so the weekday is worked out here rather
+// than asked for. Noon avoids any chance of a timezone shift moving the
+// date across midnight.
+function weekdayIndex(year: number, month: number, day: number): number {
+  return new Date(Date.UTC(year, month - 1, day, 12)).getUTCDay();
+}
+
 export default async function HukamnamaPage() {
   const data = await getHukamnama();
   const researchers = getResearchers();
 
-  // Look the reading up on the reported Ang in our own dataset (fuzzy-
-  // matched, since an external source's exact text can differ from ours in
-  // trailing punctuation or the odd word) so each verse shown carries all
-  // of our researchers' translations -- filtering to the selected ones
-  // happens client-side in HukamnamaResults, the same way the homepage
-  // does it. Matched as a whole sequence rather than line by line, because
-  // an Ang repeats the same heading once per shabad and only the ordering
-  // says which one this reading belongs to.
-  // A line with no close match on the page still gets a placeholder card
-  // (synthetic negative id, no translations) so the reading isn't missing
-  // a line just because our text diverged from the source's for that one.
-  const matched = data
+  const shabad = data?.shabads[0];
+  const pageNo = shabad?.shabadInfo.pageNo ?? 0;
+
+  // Look the reading up on the reported Ang in our own dataset so each verse
+  // shown carries all of our researchers' translations -- filtering to the
+  // selected ones happens client-side in HukamnamaResults, the same way the
+  // homepage does it. A line with no match still gets a placeholder card
+  // (synthetic negative id, no translations) so the reading isn't missing a
+  // line just because our text diverged from the source's for that one.
+  const matched = shabad
     ? matchVersesInOrder(
-        data.hukamnamainfo.pageno,
-        data.hukamnama.map(({ line }) => line.gurmukhi.unicode),
+        shabad.verses.map((v) => ({ phrase: v.verse.unicode, lineNo: v.lineNo })),
+        pageNo,
         null
       )
     : [];
   const verses: VerseResult[] =
-    data?.hukamnama.map(({ line }, i) => {
+    shabad?.verses.map((v, i) => {
       return (
         matched[i] ?? {
           id: -(i + 1),
-          page: data.hukamnamainfo.pageno,
+          page: pageNo,
           verse: 0,
-          line: null,
-          phrase: line.gurmukhi.unicode,
+          line: v.lineNo,
+          phrase: v.verse.unicode,
           translations: [],
         }
       );
     }) ?? [];
 
-  const gregorian = data
-    ? `${data.date.gregorian.day}, ${data.date.gregorian.month} ${data.date.gregorian.date}, ${data.date.gregorian.year}`
-    : "";
-  const pa = data?.date.nanakshahi?.punjabi;
-  const nanakshahi = pa ? `${pa.day}, ${pa.month} ${pa.date}, ${pa.year}` : "";
+  const g = data?.date.gregorian;
 
   return (
     <HukamnamaResults
       verses={verses}
       researchers={researchers}
       loaded={data !== null}
-      gregorianDate={gregorian}
-      nanakshahiDate={nanakshahi}
-      pageNo={data?.hukamnamainfo.pageno ?? 0}
-      writer={data?.hukamnamainfo.writer?.unicode ?? ""}
-      raag={data?.hukamnamainfo.raag?.unicode ?? ""}
+      // Passed as parts rather than a formatted string, so the weekday and
+      // month can be named in whichever language the reader has chosen.
+      weekday={g ? weekdayIndex(g.year, g.month, g.date) : 0}
+      month={g?.month ?? 0}
+      day={g?.date ?? 0}
+      year={g?.year ?? 0}
+      isLatest={data?.isLatest ?? true}
+      pageNo={pageNo}
+      writer={shabad?.shabadInfo.writer?.english ?? ""}
+      raag={shabad?.shabadInfo.raag?.unicode ?? ""}
     />
   );
 }

@@ -257,6 +257,19 @@ a {
   text-align: center;
 }
 
+/* Only shown when the source admits the reading isn't today's. */
+.hukamnama-stale {
+  max-width: 34rem;
+  margin: 0 auto 0.75rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  background: #fff8e8;
+  border: 1px solid #f0d9a8;
+  color: #9a6206;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
 .hukamnama-meta {
   color: var(--blue);
   font-weight: 600;

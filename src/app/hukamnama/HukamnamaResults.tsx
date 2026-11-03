@@ -5,13 +5,17 @@ import type { Researcher, VerseResult } from "@/lib/search";
 import FilterFab from "@/components/FilterFab";
 import { useLanguage } from "@/components/LanguageProvider";
 import { numberResearchers } from "@/lib/researcherNumbers";
+import { writerInGurmukhi } from "@/lib/writers";
 
 export default function HukamnamaResults({
   verses,
   researchers,
   loaded,
-  gregorianDate,
-  nanakshahiDate,
+  weekday,
+  month,
+  day,
+  year,
+  isLatest,
   pageNo,
   writer,
   raag,
@@ -19,8 +23,11 @@ export default function HukamnamaResults({
   verses: VerseResult[];
   researchers: Researcher[];
   loaded: boolean;
-  gregorianDate: string;
-  nanakshahiDate: string;
+  weekday: number;
+  month: number;
+  day: number;
+  year: number;
+  isLatest: boolean;
   pageNo: number;
   writer: string;
   raag: string;
@@ -96,10 +103,15 @@ export default function HukamnamaResults({
     });
   }
 
-  // The upstream API publishes the Nanakshahi date already in Gurmukhi, so
-  // Punjabi readers get a real Nanakshahi date instead of a transliterated
-  // Gregorian one. Falls back if the API omits it.
-  const dateLine = lang === "pa" && nanakshahiDate ? nanakshahiDate : gregorianDate;
+  // Built here rather than upstream, so the weekday and month are named in
+  // the reader's language and the numerals follow it too.
+  const dateLine = day
+    ? `${t.hukamnama.weekdays[weekday]}, ${t.hukamnama.months[month - 1]} ${n(day)}, ${n(year)}`
+    : "";
+
+  // BaniDB names the author in English only, so Punjabi readers get the
+  // Gurmukhi form from our own table.
+  const writerName = lang === "pa" ? writerInGurmukhi(writer) : writer;
 
   if (!loaded) {
     return (
@@ -114,9 +126,14 @@ export default function HukamnamaResults({
     <main className="page">
       <h1>{t.hukamnama.title}</h1>
       <p className="hukamnama-date">{dateLine}</p>
+      {/* The reason this page was showing a days-old reading as though it
+          were current: the old source went down while its CDN kept serving
+          a stale copy, and nothing said so. BaniDB reports whether what it
+          returned is actually today's. */}
+      {!isLatest && <p className="hukamnama-stale">{t.hukamnama.notToday}</p>}
       <p className="hukamnama-meta">
         {t.hukamnama.ang} {n(pageNo)}
-        {writer && ` \u00b7 ${writer}`}
+        {writerName && ` \u00b7 ${writerName}`}
         {raag && ` \u00b7 ${raag}`}
       </p>
 

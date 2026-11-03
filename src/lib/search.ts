@@ -285,16 +285,34 @@ function levenshtein(a: string, b: string): number {
 // against all of them and the first on the page wins, which attaches the
 // translations of the wrong shabad. The reading is contiguous, so the lines
 // that match unambiguously place the ones that don't.
+export type HukamnamaLine = {
+  phrase: string;
+  /** The line of the Ang this sits on, where the source supplies it. */
+  lineNo?: number | null;
+};
+
 export function matchVersesInOrder(
+  lines: HukamnamaLine[],
   page: number,
-  targetPhrases: string[],
   researcherIds: number[] | null
 ): (VerseResult | null)[] {
+  const targetPhrases = lines.map((l) => l.phrase);
   const db = getDb();
   const rows = db
     .prepare("SELECT id, page, verse, line, phrase FROM verses WHERE page = ? ORDER BY verse")
     .all(page) as Omit<VerseResult, "translations">[];
   if (rows.length === 0) return targetPhrases.map(() => null);
+
+  // When the source gives a line number, an exact text match on that line is
+  // not a guess -- it is the verse. This settles the case the fuzzy matcher
+  // cannot: an Ang repeats the same heading once per shabad (Ang 877 carries
+  // "ਰਾਮਕਲੀ ਮਹਲਾ ੧ ॥" three times, on lines 2, 9 and 14), and the line number
+  // says which. Anything it cannot place falls through to the fuzzy pass.
+  const exact: (Omit<VerseResult, "translations"> | null)[] = lines.map((line) => {
+    if (line.lineNo == null) return null;
+    const hits = rows.filter((r) => r.line === line.lineNo && r.phrase === line.phrase);
+    return hits.length === 1 ? hits[0] : null;
+  });
 
   // Every verse that ties for the closest match to each line.
   const tied = targetPhrases.map((phrase) => {
@@ -316,8 +334,8 @@ export function matchVersesInOrder(
 
   // A line matching exactly one verse is taken as settled; those anchor the
   // rest.
-  const chosen: (Omit<VerseResult, "translations"> | null)[] = tied.map((c) =>
-    c.length === 1 ? c[0] : null
+  const chosen: (Omit<VerseResult, "translations"> | null)[] = tied.map(
+    (c, i) => exact[i] ?? (c.length === 1 ? c[0] : null)
   );
 
   for (let i = 0; i < tied.length; i++) {

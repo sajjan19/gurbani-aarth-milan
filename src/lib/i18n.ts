@@ -87,6 +87,11 @@ export const translations = {
       ang: "Ang",
       loadError: "Could not load today's Hukamnama right now. Please try again later.",
       noMatch: "No matching translation found in our database for this line.",
+      notToday:
+        "Today's Hukamnama has not been published yet. This is the most recent reading available.",
+      weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      months: ["January", "February", "March", "April", "May", "June",
+               "July", "August", "September", "October", "November", "December"],
     },
     about: {
       title: "About Gurbani Arth Milaan",
@@ -202,6 +207,10 @@ export const translations = {
       ang: "ਅੰਗ",
       loadError: "ਅੱਜ ਦਾ ਹੁਕਮਨਾਮਾ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਕਿਰਪਾ ਕਰਕੇ ਬਾਅਦ ਵਿੱਚ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
       noMatch: "ਇਸ ਤੁਕ ਲਈ ਸਾਡੇ ਡਾਟਾਬੇਸ ਵਿੱਚ ਕੋਈ ਅਰਥ ਨਹੀਂ ਮਿਲਿਆ।",
+      notToday: "ਅੱਜ ਦਾ ਹੁਕਮਨਾਮਾ ਅਜੇ ਪ੍ਰਕਾਸ਼ਿਤ ਨਹੀਂ ਹੋਇਆ। ਇਹ ਸਭ ਤੋਂ ਨਵਾਂ ਉਪਲਬਧ ਹੁਕਮਨਾਮਾ ਹੈ।",
+      weekdays: ["ਐਤਵਾਰ", "ਸੋਮਵਾਰ", "ਮੰਗਲਵਾਰ", "ਬੁੱਧਵਾਰ", "ਵੀਰਵਾਰ", "ਸ਼ੁੱਕਰਵਾਰ", "ਸ਼ਨਿੱਚਰਵਾਰ"],
+      months: ["ਜਨਵਰੀ", "ਫਰਵਰੀ", "ਮਾਰਚ", "ਅਪ੍ਰੈਲ", "ਮਈ", "ਜੂਨ",
+               "ਜੁਲਾਈ", "ਅਗਸਤ", "ਸਤੰਬਰ", "ਅਕਤੂਬਰ", "ਨਵੰਬਰ", "ਦਸੰਬਰ"],
     },
     about: {
       title: "ਗੁਰਬਾਣੀ ਅਰਥ ਮਿਲਾਨ ਬਾਰੇ",
