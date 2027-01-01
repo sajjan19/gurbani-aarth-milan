@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { parseAng } from "@/lib/ang";
 
@@ -9,6 +9,8 @@ import { parseAng } from "@/lib/ang";
 export default function AngJump() {
   const { t } = useLanguage();
   const router = useRouter();
+  // There is one above the text and one below it.
+  const id = useId();
   const [text, setText] = useState("");
   const [invalid, setInvalid] = useState(false);
 
@@ -24,9 +26,9 @@ export default function AngJump() {
         router.push(`/read/${ang}`);
       }}
     >
-      <label htmlFor="ang-jump">{t.read.goTo}</label>
+      <label htmlFor={id} className="visually-hidden">{t.read.goTo}</label>
       <input
-        id="ang-jump"
+        id={id}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -36,13 +38,13 @@ export default function AngJump() {
         autoComplete="off"
         placeholder={t.read.goToRange}
         aria-invalid={invalid}
-        aria-describedby={invalid ? "ang-jump-error" : undefined}
+        aria-describedby={invalid ? `${id}-error` : undefined}
       />
       <button type="submit" className="pill-button">
-        {t.read.go}
+        {t.read.goTo}
       </button>
       {invalid && (
-        <p id="ang-jump-error" className="error" role="alert">
+        <p id={`${id}-error`} className="error" role="alert">
           {t.search.pageRangeError}
         </p>
       )}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { focusOnMount } from "@/lib/focusOnMount";
 
 type Status = "idle" | "sending" | "sent" | "error";
 
@@ -60,7 +61,7 @@ export default function ContactPage() {
 
       {status === "sent" && sent ? (
         <div className="contact-confirmation">
-          <p className="contact-confirmation-title">{t.contact.thanks(sent.name)}</p>
+          <p className="contact-confirmation-title" ref={focusOnMount} tabIndex={-1}>{t.contact.thanks(sent.name)}</p>
           <dl className="contact-confirmation-recap">
             <dt>{t.contact.recapName}</dt>
             <dd>{sent.name}</dd>
@@ -87,6 +88,7 @@ export default function ContactPage() {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              autoComplete="name"
               required
             />
           </label>
@@ -96,6 +98,7 @@ export default function ContactPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
               required
             />
           </label>
@@ -121,7 +124,11 @@ export default function ContactPage() {
               required
             />
           </label>
-          {error && <p className="error">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           <button type="submit" className="contact-submit" disabled={status === "sending"}>
             {status === "sending" ? t.contact.sending : t.contact.send}
           </button>

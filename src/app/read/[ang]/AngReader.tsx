@@ -8,7 +8,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import ResearcherFilter from "@/components/ResearcherFilter";
 import TranslationList from "@/components/TranslationList";
 import { useResearcherSelection } from "@/components/useResearcherSelection";
-import { saveReadingPlace } from "@/components/useReadingPlace";
+import { saveReadingPlace, useReadingPlace } from "@/components/useReadingPlace";
 import type { AngLine, Researcher, VerseResult } from "@/lib/search";
 import { FIRST_ANG, LAST_ANG } from "@/lib/ang";
 import { storedValue } from "@/lib/storedValue";
@@ -27,10 +27,13 @@ export default function AngReader({
   ang,
   lines,
   researchers,
+  opening = false,
 }: {
   ang: number;
   lines: AngLine[];
   researchers: Researcher[];
+  /** Shown because Read was chosen, and not this page in particular. */
+  opening?: boolean;
 }) {
   const { t, n } = useLanguage();
   const router = useRouter();
@@ -44,6 +47,7 @@ export default function AngReader({
   const [failed, setFailed] = useState(false);
   const requested = useRef(false);
 
+  const place = useReadingPlace();
   const comparing = viewStore.use() === "compare";
   // The verse a link pointed to. CSS :target misses in-app navigation.
   const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash, () => "");
@@ -77,11 +81,10 @@ export default function AngReader({
     });
   }
 
-  // Following a link to one verse is looking something up, and shouldn't
-  // lose the place of someone partway through.
+  // Opening Read, or following a link to one verse, shouldn't lose the place of someone partway through.
   useEffect(() => {
-    if (!window.location.hash) saveReadingPlace(ang);
-  }, [ang]);
+    if (!opening && !window.location.hash) saveReadingPlace(ang);
+  }, [ang, opening]);
 
   // The arrow keys turn the page, unless they are wanted for something else.
   useEffect(() => {
@@ -95,14 +98,45 @@ export default function AngReader({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [ang, router]);
 
-  const turn = (to: number, label: string) =>
+  // At either end the button stays, greyed, so the other keeps its place.
+  const turn = (to: number, label: string, className: string) =>
     to >= FIRST_ANG && to <= LAST_ANG ? (
-      <Link href={`/read/${to}`}>{label}</Link>
+      <Link href={`/read/${to}`} className={`read-button ${className}`}>
+        {label}
+      </Link>
     ) : (
-      <span className="page-nav-end" />
+      <span className={`read-button ${className} unavailable`} aria-hidden="true">
+        {label}
+      </span>
     );
-  const previous = turn(ang - 1, `← ${t.nav2.previous}`);
-  const next = turn(ang + 1, `${t.nav2.next} →`);
+  const pager = (heading: React.ReactNode) => (
+    <nav className="pager" aria-label={t.nav2.page}>
+      {turn(ang - 1, `← ${t.read.previousPage}`, "previous")}
+      <div className="pager-place">
+        {heading}
+        <span>{t.read.ofPages}</span>
+      </div>
+      {turn(ang + 1, `${t.read.nextPage} →`, "primary")}
+    </nav>
+  );
+  const elsewhere = (
+    <div className="read-elsewhere">
+      {ang > FIRST_ANG ? (
+        <Link href={`/read/${FIRST_ANG}`} className="read-button">
+          {t.read.start}
+        </Link>
+      ) : (
+        opening &&
+        place !== null &&
+        place > FIRST_ANG && (
+          <Link href={`/read/${place}`} className="read-button">
+            {t.read.continueFrom(n(place))}
+          </Link>
+        )
+      )}
+      <AngJump />
+    </div>
+  );
 
   const loadError = (
     <p className="error" role="alert">
@@ -115,40 +149,34 @@ export default function AngReader({
 
   return (
     <main className={comparing ? "page comparing" : "page"}>
-      <nav className="page-nav read-nav" aria-label={t.nav2.page}>
-        {previous}
+      {pager(
         <h1>
           {t.nav2.page} {n(ang)}
         </h1>
-        {next}
-      </nav>
+      )}
+      {elsewhere}
 
-      <div className="view-choice" role="group" aria-label={t.compare.view}>
-        <button type="button" aria-pressed={!comparing} className={comparing ? undefined : "active"} onClick={() => viewStore.set(null)}>
-          {t.compare.read}
-        </button>
-        <button type="button" aria-pressed={comparing} className={comparing ? "active" : undefined} onClick={() => viewStore.set("compare")}>
-          {t.compare.compare}
-        </button>
-      </div>
-
-      {comparing ? (
-        <>
-          {failed && loadError}
-          <CompareView lines={lines} verses={verses} failed={failed} researchers={researchers} />
-        </>
-      ) : (
-        <>
-          <ResearcherFilter
-            researchers={researchers}
-            selectedIds={selectedIds}
-            onChange={setSelectedIds}
-            floating={openIds.size > 0}
-          />
-          <div className="reading-actions">
+      <div className="reading-tools">
+        <div className="view-choice" role="group" aria-label={t.compare.view}>
+          <button type="button" aria-pressed={!comparing} className={comparing ? undefined : "active"} onClick={() => viewStore.set(null)}>
+            {t.compare.read}
+          </button>
+          <button type="button" aria-pressed={comparing} className={comparing ? "active" : undefined} onClick={() => viewStore.set("compare")}>
+            {t.compare.compare}
+          </button>
+        </div>
+        {!comparing && (
+          <div>
+            <ResearcherFilter
+              researchers={researchers}
+              selectedIds={selectedIds}
+              onChange={setSelectedIds}
+              floating={openIds.size > 0}
+              compact
+            />
             <button
               type="button"
-              className="pill-button"
+              className="reading-tool"
               onClick={() => {
                 loadTranslations();
                 setOpenIds(allOpen ? new Set() : new Set(lines.map((line) => line.id)));
@@ -157,55 +185,62 @@ export default function AngReader({
               {allOpen ? t.hukamnama.collapseAll : t.hukamnama.expandAll}
             </button>
           </div>
+        )}
+      </div>
 
-          <div className="reading">
-            {lines.map((line) => {
-              const open = openIds.has(line.id);
-              const verse = verses?.get(line.id);
-              return (
-                <div
-                  key={line.id}
-                  id={`verse-${line.verse}`}
-                  className={`reading-line${open ? " open" : ""}${hash === `#verse-${line.verse}` ? " marked" : ""}`}
-                >
-                  <button
-                    type="button"
-                    className="reading-toggle"
-                    onClick={() => toggle(line.id)}
-                    aria-expanded={open}
-                    aria-controls={`translations-${line.id}`}
-                  >
-                    <span className="reading-phrase" lang="pa">
-                      {line.phrase}
-                    </span>
-                    <ChevronIcon open={open} />
-                  </button>
-                  {open && (
-                    <div id={`translations-${line.id}`} className="reading-translations">
-                      {verse ? (
-                        <TranslationList verse={verse} researchers={researchers} selectedIds={selectedIds} />
-                      ) : failed ? (
-                        loadError
-                      ) : (
-                        <p className="no-translations" role="status">
-                          {t.read.loadingTranslations}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
+      {comparing ? (
+        <>
+          {failed && loadError}
+          <CompareView lines={lines} verses={verses} failed={failed} researchers={researchers} />
         </>
+      ) : (
+        <div className="reading">
+          {lines.map((line) => {
+            const open = openIds.has(line.id);
+            const verse = verses?.get(line.id);
+            return (
+              <div
+                key={line.id}
+                id={`verse-${line.verse}`}
+                className={`reading-line${open ? " open" : ""}${hash === `#verse-${line.verse}` ? " marked" : ""}`}
+              >
+                <button
+                  type="button"
+                  className="reading-toggle"
+                  onClick={() => toggle(line.id)}
+                  aria-expanded={open}
+                  aria-controls={`translations-${line.id}`}
+                >
+                  <span className="reading-phrase" lang="pa">
+                    {line.phrase}
+                  </span>
+                  <ChevronIcon open={open} />
+                </button>
+                {open && (
+                  <div id={`translations-${line.id}`} className="reading-translations">
+                    {verse ? (
+                      <TranslationList verse={verse} researchers={researchers} selectedIds={selectedIds} />
+                    ) : failed ? (
+                      loadError
+                    ) : (
+                      <p className="no-translations" role="status">
+                        {t.read.loadingTranslations}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       )}
 
-      <nav className="page-nav page-nav-bottom" aria-label={t.nav2.page}>
-        {previous}
-        {next}
-      </nav>
-      <AngJump />
+      {pager(
+        <strong>
+          {t.nav2.page} {n(ang)}
+        </strong>
+      )}
+      {elsewhere}
     </main>
   );
 }

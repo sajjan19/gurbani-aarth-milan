@@ -15,12 +15,15 @@ export default function ResearcherFilter({
   selectedIds,
   onChange,
   floating,
+  compact = false,
 }: {
   researchers: Researcher[];
   selectedIds: Set<number>;
   onChange: (next: Set<number>) => void;
   /** Only worth floating once there are verses to filter. */
   floating: boolean;
+  /** A short button to sit in a row with others. */
+  compact?: boolean;
 }) {
   const { t, n } = useLanguage();
   // A native dialog: the browser moves focus into it, keeps it there, closes
@@ -46,10 +49,17 @@ export default function ResearcherFilter({
 
   return (
     <>
-      <button type="button" className="filters-trigger" aria-haspopup="dialog" onClick={open}>
-        {t.filters.trigger}{" "}
+      <button
+        type="button"
+        className={compact ? "reading-tool" : "filters-trigger"}
+        aria-haspopup="dialog"
+        onClick={open}
+      >
+        {compact ? t.filters.researchers : t.filters.trigger}{" "}
         <span className={selectedIds.size === 0 ? "filter-count filter-count-zero" : "filter-count"}>
-          {t.filters.selectedCount(selectedIds.size, researchers.length)}
+          {compact
+            ? `${n(selectedIds.size)}/${n(researchers.length)}`
+            : t.filters.selectedCount(selectedIds.size, researchers.length)}
         </span>
       </button>
 

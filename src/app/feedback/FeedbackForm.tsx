@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MAX_PHOTOS, MAX_PHOTO_BYTES } from "@/lib/feedback";
 import { useLanguage } from "@/components/LanguageProvider";
+import { focusOnMount } from "@/lib/focusOnMount";
 
 type Status = "idle" | "sending" | "sent" | "error";
 type Photo = { filename: string; type: string; dataBase64: string; previewUrl: string };
@@ -127,7 +128,7 @@ export default function FeedbackForm() {
       <main className="page">
         <h1>{t.feedback.title}</h1>
         <div className="contact-confirmation">
-          <p className="contact-confirmation-title">{t.feedback.thanks}</p>
+          <p className="contact-confirmation-title" ref={focusOnMount} tabIndex={-1}>{t.feedback.thanks}</p>
           <p>{t.feedback.thanksBody}</p>
           <button type="button" className="contact-submit" onClick={handleSendAnother}>
             {t.feedback.sendAnother}
@@ -145,12 +146,24 @@ export default function FeedbackForm() {
       <form className="contact-form" onSubmit={handleSubmit}>
         <label className="contact-field">
           {t.feedback.name}
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="name"
+            required
+          />
         </label>
 
         <label className="contact-field">
           {t.feedback.email}
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+          />
         </label>
 
         <label className="contact-field">
@@ -201,7 +214,11 @@ export default function FeedbackForm() {
           )}
         </div>
 
-        {error && <p className="error">{error}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
 
         <button type="submit" className="contact-submit" disabled={status === "sending"}>
           {status === "sending" ? t.feedback.sending : t.feedback.send}

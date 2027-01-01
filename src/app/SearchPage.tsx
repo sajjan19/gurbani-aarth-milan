@@ -596,7 +596,7 @@ export default function SearchPage({
 
   return (
     <main className="page">
-      <div className="search-hero">
+      <div className={wantsResults ? "search-hero with-results" : "search-hero"}>
         <div className="page-title">
           <h1>{t.search.title}</h1>
           {/* The heading is already Gurmukhi in Punjabi mode, so the

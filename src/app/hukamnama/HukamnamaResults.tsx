@@ -92,26 +92,26 @@ export default function HukamnamaResults({
         )}
       </p>
 
-      <ResearcherFilter
-        researchers={researchers}
-        selectedIds={selectedIds}
-        onChange={setSelectedIds}
-        floating={verses.length > 0}
-      />
-
-      {verses.length > 0 && (
-        <div className="reading-actions">
+      <div className="reading-tools">
+        <ResearcherFilter
+          researchers={researchers}
+          selectedIds={selectedIds}
+          onChange={setSelectedIds}
+          floating={verses.length > 0}
+          compact
+        />
+        {verses.length > 0 && (
           <button
             type="button"
-            className="pill-button"
+            className="reading-tool"
             onClick={() =>
               setExpandedVerseIds(allExpanded ? new Set() : new Set(verses.map((v) => v.id)))
             }
           >
             {allExpanded ? t.hukamnama.collapseAll : t.hukamnama.expandAll}
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* One continuous shabad, rather than a separate box for every line. */}
       <div className="reading">
