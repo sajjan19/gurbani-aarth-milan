@@ -538,11 +538,11 @@ export default function SearchPage({
   const typed = (typingGurmukhi ? romanSource : query).trim();
   const completions = useSuggestions(
     mode,
-    optionsOpen && (mode === "phrase" || mode === "translation") ? typed : null
+    optionsOpen && mode !== "page" ? typed : null
   );
   const tabName = (m: string) => t.search[MODES.find((x) => x.mode === parseMode(m))!.label];
   // With nothing typed, everything searched lately, whichever tab it was in.
-  // While typing, only what fits, leaving room for the suggestions.
+  // While typing, only the closest, so the suggestions stay in view.
   const pastShown = typed
     ? history
         .filter(
@@ -556,13 +556,17 @@ export default function SearchPage({
   const options: SearchOption[] = [
     ...pastShown.map((h) => ({ ...h, past: true, tab: tabName(h.mode) })),
     ...completions
-      .filter((q) => !pastShown.some((h) => h.q === q) && q !== typed)
-      .slice(0, MAX_RECENT - pastShown.length)
-      .map((q) => ({ mode, q, past: false })),
+      .map((c) =>
+        typeof c === "string"
+          ? { mode, q: c, past: false }
+          : { mode, q: c.q, past: false, text: c.phrase, tab: `${t.nav2.page} ${n(c.page)}` }
+      )
+      // A verse is worth showing even when its letters are all typed.
+      .filter((o) => !pastShown.some((h) => h.q === o.q) && ("text" in o || o.q !== typed)),
   ];
   // The keyboard leaves no room for a list, so there it is a single row,
   // whose space is kept while empty so the keys never move under a finger.
-  const optionsInline = showKeyboard && mode === "phrase";
+  const optionsInline = showKeyboard && mode !== "page";
   const showOptions = optionsOpen && options.length > 0 && (!showKeyboard || optionsInline);
 
   const suggestion = shown?.data.interpretedQuery ?? null;

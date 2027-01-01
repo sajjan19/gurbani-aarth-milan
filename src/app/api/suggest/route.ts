@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { joinStandingVowels } from "@/lib/standingVowels";
-import { suggestEnglish, suggestPhrases } from "@/lib/suggestions";
+import { suggestEnglish, suggestPhrases, suggestVerses } from "@/lib/suggestions";
 
 // Longer than anyone types by hand, and matching gets slower with length.
 const MAX_LENGTH = 80;
@@ -17,7 +17,9 @@ export async function GET(request: NextRequest) {
         ? suggestPhrases(q)
         : mode === "translation"
           ? suggestEnglish(q)
-          : [];
+          : mode === "initials"
+            ? suggestVerses(q)
+            : [];
 
   return NextResponse.json(
     { suggestions },

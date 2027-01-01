@@ -1,10 +1,14 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { CloseIcon } from "./icons";
 import { useLanguage } from "./LanguageProvider";
 
-/** `tab` names the tab a past search was made in. */
-export type SearchOption = { mode: string; q: string; past: boolean; tab?: string };
+/**
+ * `tab` is a note at the end: the tab a past search was made in, or the page
+ * a verse is on. `text` is shown in place of the search itself.
+ */
+export type SearchOption = { mode: string; q: string; past: boolean; tab?: string; text?: string };
 
 export const OPTIONS_ID = "search-options";
 export const optionId = (index: number) => `${OPTIONS_ID}-${index}`;
@@ -47,6 +51,18 @@ export default function SearchOptions({
 }) {
   const { t, n } = useLanguage();
   const label = onClear ? t.search.recentSearches : t.search.suggestions;
+  const listRef = useRef<HTMLUListElement>(null);
+
+  // A new list starts from its top, however far the last was scrolled.
+  const contents = options.map((o) => o.q).join("\n");
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0, left: 0 });
+  }, [contents]);
+
+  // The arrow keys can move past the part of the list that is showing.
+  useEffect(() => {
+    if (active >= 0) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" });
+  }, [active]);
 
   return (
     <div
@@ -62,9 +78,9 @@ export default function SearchOptions({
           </button>
         </div>
       )}
-      <ul role="listbox" id={OPTIONS_ID} aria-label={label}>
+      <ul ref={listRef} role="listbox" id={OPTIONS_ID} aria-label={label}>
         {options.map((option, i) => {
-          const { mode, q, past, tab } = option;
+          const { mode, q, past, tab, text = q } = option;
           return (
           <li key={`${mode} ${q}`} role="presentation" className={i === active ? "search-option active" : "search-option"}>
             <div
@@ -72,11 +88,11 @@ export default function SearchOptions({
               id={optionId(i)}
               aria-selected={i === active}
               className="search-option-text"
-              lang={/[a-z]/i.test(q) ? "en" : "pa"}
+              lang={/[a-z]/i.test(text) ? "en" : "pa"}
               onClick={() => onChoose(option)}
             >
               {!inline && (past ? <ClockIcon /> : <SmallSearchIcon />)}
-              <span>{/^[0-9]+$/.test(q) ? n(q) : q}</span>
+              <span>{/^[0-9]+$/.test(text) ? n(text) : text}</span>
               {tab && <small>{tab}</small>}
             </div>
             {past && !inline && (

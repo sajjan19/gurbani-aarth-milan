@@ -480,6 +480,13 @@ html:has(dialog[open]) {
   list-style: none;
 }
 
+/* Cut partway through a row, which shows that there is more below. */
+.search-options:not(.inline) ul {
+  max-height: min(18.5rem, 50dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .search-options-head {
   display: flex;
   align-items: center;

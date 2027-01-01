@@ -1,8 +1,11 @@
 import { getDb } from "./db";
 import { completions, readPhrase, sameToReader, suggestGurmukhi } from "./gurmukhiSuggest";
+import { transliterateLetters } from "./transliterate";
 import { isInText, timesFollowing } from "./vocabulary";
 
-const MAX_SUGGESTIONS = 6;
+// About six show at once; the rest are a scroll away.
+const MAX_SUGGESTIONS = 20;
+const MAX_VERSES = 40;
 
 // Ways to finish what is being typed in the search box. Everything offered
 // is in the text, so choosing one never leads to an empty page.
@@ -51,6 +54,52 @@ export function suggestPhrases(typed: string): string[] {
     if (words.length === 2 || isInText(words)) offer(words.join(" "));
   }
   return found;
+}
+
+/** A verse offered for its first letters; `q` is the search that finds it. */
+export type VerseSuggestion = { q: string; phrase: string; page: number };
+
+// What each letter may stand for at the start of a word, beyond its strict
+// reading. Someone typing "a" may well be thinking of ਆ, and "t" of ਟ. The
+// bare vowel bearers on the Gurmukhi keyboard never begin a word themselves.
+const SOUNDS_LIKE: Record<string, string> = {
+  a: "ਅਆਐਔ", i: "ਇਈ", e: "ਏਇਈਐ", u: "ਉਊ", o: "ਓਔਉੴ",
+  k: "ਕਖ", g: "ਗਘ", c: "ਚਛ", j: "ਜਝ", z: "ਜ", t: "ਤਟਥਠ", d: "ਦਡਧਢ",
+  n: "ਨਣ", p: "ਪਫ", f: "ਫ", b: "ਬਭ", r: "ਰੜ", v: "ਵ", w: "ਵ", s: "ਸ", l: "ਲ", h: "ਹ", m: "ਮ", y: "ਯ",
+  "ਅ": "ਅਆਐਔ", "ੲ": "ਇਈਏ", "ੳ": "ਉਊਓ",
+};
+
+// Shorter lines are headings, whose few letters begin hundreds of verses.
+const MIN_WORDS = 4;
+
+/** Verses whose words begin with the letters typed, in order. */
+export function suggestVerses(typed: string): VerseSuggestion[] {
+  // Letters and digits only, so nothing typed can act as a wildcard.
+  const letters = typed.match(/[\p{L}\p{N}]/gu) ?? [];
+  if (letters.length === 0) return [];
+  const strict = letters.map((letter) => transliterateLetters(letter)).join("");
+  const loose = letters
+    .map((letter) => `[${transliterateLetters(letter)}${SOUNDS_LIKE[letter.toLowerCase()] ?? ""}]`)
+    .join("");
+
+  const matching = getDb().prepare(
+    `SELECT phrase_initials_compact AS q, phrase, page FROM verses
+     WHERE phrase_initials_compact GLOB ? AND length(phrase_initials_compact) >= ${MIN_WORDS}
+     ORDER BY page, verse LIMIT ${MAX_VERSES * 2}`
+  );
+  const found = new Map<string, VerseSuggestion>();
+  // As typed first, then by sound, then from partway through a line, once
+  // there are enough letters for that to mean something.
+  const patterns = [`${strict}*`, `${loose}*`, ...(letters.length >= 3 ? [`*${strict}*`] : [])];
+  for (const pattern of patterns) {
+    for (const verse of matching.all(pattern) as VerseSuggestion[]) {
+      if (found.size >= MAX_VERSES) return [...found.values()];
+      if (!found.has(verse.q)) {
+        found.set(verse.q, { ...verse, phrase: verse.phrase.replace(/^[॥।\s]+/, "") });
+      }
+    }
+  }
+  return [...found.values()];
 }
 
 type EnglishWord = { word: string; verses: number };
