@@ -35,6 +35,14 @@ export function toggleSaved({ page, verse, phrase }: SavedVerse) {
   saved.set(JSON.stringify(without.length < list.length ? without : [entry, ...list]));
 }
 
+/** Adds verses that aren't saved yet, and says how many that was. */
+export function addSaved(verses: SavedVerse[]): number {
+  const list = parse(saved.get());
+  const fresh = verses.filter((v) => !list.some((other) => isSame(other, v)));
+  if (fresh.length > 0) saved.set(JSON.stringify([...fresh, ...list]));
+  return fresh.length;
+}
+
 /** Most recently saved first. */
 export function useSavedVerses(): SavedVerse[] {
   const text = saved.use();

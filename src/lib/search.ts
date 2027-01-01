@@ -260,6 +260,14 @@ export function getAngLines(ang: number): AngLine[] {
     .all(ang) as AngLine[];
 }
 
+/** The text of verses given by place, in the order asked; unknown ones are left out. */
+export function getVerseTexts(places: { page: number; verse: number }[]) {
+  const find = getDb().prepare("SELECT page, verse, phrase FROM verses WHERE page = ? AND verse = ?");
+  return places
+    .map(({ page, verse }) => find.get(page, verse))
+    .filter((row) => row !== undefined) as Pick<VerseResult, "page" | "verse" | "phrase">[];
+}
+
 export function searchByPage(page: number, researcherIds: number[] | null): SearchPage {
   const rows = getDb()
     .prepare("SELECT id, page, verse, line, phrase FROM verses WHERE page = ? ORDER BY verse")

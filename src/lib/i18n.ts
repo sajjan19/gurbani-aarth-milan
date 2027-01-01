@@ -143,6 +143,25 @@ export const translations = {
       startReading: "Start reading",
       copyAll: "Copy all",
       remove: "Remove",
+      move: "Move to another device",
+      moveHow: "Open this link on your other phone or computer to add these verses there.",
+      moveLink: "Link to your saved verses",
+      copyLink: "Copy link",
+      moveNote:
+        "Keep the link as a backup too. Anyone who has it can see this list. Verses you save later need a new link.",
+      moveLimit: (max: string) => `The link holds your latest ${max} verses.`,
+      arriving: (count: number, shown: string) =>
+        count === 1 ? "This link has 1 saved verse" : `This link has ${shown} saved verses`,
+      arrivingHow: "Add them to this browser? Verses already saved here stay.",
+      add: "Add to my saved verses",
+      adding: "Adding…",
+      notNow: "Not now",
+      added: (count: number, shown: string) =>
+        count === 1 ? "1 verse added." : `${shown} verses added.`,
+      alreadyHere: "These verses are already saved here.",
+      addFailed: "The verses could not be added. Check your connection and try again.",
+      badLink: "This link has no verses in it",
+      badLinkHow: "It may have been cut short. Copy the whole link and open it again.",
     },
     compare: {
       view: "View",
@@ -352,6 +371,25 @@ export const translations = {
       startReading: "ਪੜ੍ਹਨਾ ਸ਼ੁਰੂ ਕਰੋ",
       copyAll: "ਸਾਰੀਆਂ ਕਾਪੀ ਕਰੋ",
       remove: "ਹਟਾਓ",
+      move: "ਦੂਜੇ ਫ਼ੋਨ ਜਾਂ ਕੰਪਿਊਟਰ ’ਤੇ ਭੇਜੋ",
+      moveHow: "ਇਹ ਤੁਕਾਂ ਉੱਥੇ ਜੋੜਨ ਲਈ ਇਹ ਲਿੰਕ ਆਪਣੇ ਦੂਜੇ ਫ਼ੋਨ ਜਾਂ ਕੰਪਿਊਟਰ ’ਤੇ ਖੋਲ੍ਹੋ।",
+      moveLink: "ਤੁਹਾਡੀਆਂ ਸੰਭਾਲੀਆਂ ਤੁਕਾਂ ਦਾ ਲਿੰਕ",
+      copyLink: "ਲਿੰਕ ਕਾਪੀ ਕਰੋ",
+      moveNote:
+        "ਇਹ ਲਿੰਕ ਬੈਕਅੱਪ ਵਜੋਂ ਵੀ ਸਾਂਭ ਕੇ ਰੱਖੋ। ਜਿਸ ਕੋਲ ਇਹ ਲਿੰਕ ਹੋਵੇ, ਉਹ ਇਹ ਸੂਚੀ ਦੇਖ ਸਕਦਾ ਹੈ। ਬਾਅਦ ਵਿੱਚ ਸੰਭਾਲੀਆਂ ਤੁਕਾਂ ਲਈ ਨਵਾਂ ਲਿੰਕ ਚਾਹੀਦਾ ਹੈ।",
+      moveLimit: (max: string) => `ਲਿੰਕ ਵਿੱਚ ਤੁਹਾਡੀਆਂ ਸਭ ਤੋਂ ਨਵੀਆਂ ${max} ਤੁਕਾਂ ਹਨ।`,
+      arriving: (count: number, shown: string) =>
+        count === 1 ? "ਇਸ ਲਿੰਕ ਵਿੱਚ ੧ ਸੰਭਾਲੀ ਤੁਕ ਹੈ" : `ਇਸ ਲਿੰਕ ਵਿੱਚ ${shown} ਸੰਭਾਲੀਆਂ ਤੁਕਾਂ ਹਨ`,
+      arrivingHow: "ਕੀ ਇਸ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਜੋੜਨੀਆਂ ਹਨ? ਇੱਥੇ ਪਹਿਲਾਂ ਸੰਭਾਲੀਆਂ ਤੁਕਾਂ ਰਹਿਣਗੀਆਂ।",
+      add: "ਮੇਰੀਆਂ ਤੁਕਾਂ ਵਿੱਚ ਜੋੜੋ",
+      adding: "ਜੋੜ ਰਹੇ ਹਾਂ…",
+      notNow: "ਹੁਣੇ ਨਹੀਂ",
+      added: (count: number, shown: string) =>
+        count === 1 ? "੧ ਤੁਕ ਜੋੜੀ ਗਈ।" : `${shown} ਤੁਕਾਂ ਜੋੜੀਆਂ ਗਈਆਂ।`,
+      alreadyHere: "ਇਹ ਤੁਕਾਂ ਇੱਥੇ ਪਹਿਲਾਂ ਹੀ ਸੰਭਾਲੀਆਂ ਹੋਈਆਂ ਹਨ।",
+      addFailed: "ਤੁਕਾਂ ਜੋੜੀਆਂ ਨਹੀਂ ਜਾ ਸਕੀਆਂ। ਆਪਣਾ ਇੰਟਰਨੈੱਟ ਦੇਖੋ ਅਤੇ ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+      badLink: "ਇਸ ਲਿੰਕ ਵਿੱਚ ਕੋਈ ਤੁਕ ਨਹੀਂ ਹੈ",
+      badLinkHow: "ਸ਼ਾਇਦ ਲਿੰਕ ਅਧੂਰਾ ਹੈ। ਪੂਰਾ ਲਿੰਕ ਕਾਪੀ ਕਰਕੇ ਫਿਰ ਖੋਲ੍ਹੋ।",
     },
     compare: {
       view: "ਦ੍ਰਿਸ਼",

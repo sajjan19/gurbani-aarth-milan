@@ -732,6 +732,17 @@ html:has(dialog[open]) {
   background: var(--blue-light);
 }
 
+.pill-button.filled,
+.pill-button.filled:hover:not(:disabled) {
+  border-color: var(--fill);
+  background: var(--fill);
+  color: #fff;
+}
+
+.pill-button.filled:hover:not(:disabled) {
+  background: var(--fill-dark);
+}
+
 .pill-button:disabled {
   opacity: 0.6;
   cursor: default;
@@ -1799,6 +1810,74 @@ html:has(dialog[open]) {
 
 .compare-pair p {
   margin: 0.2rem 0 0;
+}
+
+.saved-actions,
+.move-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+/* Sending the saved list to another device, and receiving it there. */
+.move-box {
+  max-width: 36rem;
+  margin: 1rem auto 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.move-box h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.move-box h2:focus,
+.move-result:focus {
+  outline: none;
+}
+
+.move-box p {
+  margin: 0.5rem 0 1rem;
+  text-wrap: balance;
+}
+
+.move-link {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.move-box .move-note {
+  margin: 1rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.move-box .move-error {
+  margin: 0.75rem 0 0;
+  color: var(--red);
+}
+
+.move-box .move-error:empty {
+  margin: 0;
+}
+
+.move-result {
+  margin: 0.5rem 0;
+  text-align: center;
+  font-weight: 600;
 }
 
 .saved-list {
