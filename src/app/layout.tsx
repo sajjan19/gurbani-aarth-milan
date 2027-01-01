@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import SkipLink from "@/components/SkipLink";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { DISPLAY_SCRIPT } from "@/lib/display";
@@ -25,8 +26,12 @@ export default function RootLayout({
       </head>
       <body>
         <LanguageProvider>
+          <SkipLink />
           <SiteHeader />
-          {children}
+          {/* Where the skip link leads. */}
+          <div id="content" tabIndex={-1}>
+            {children}
+          </div>
           <SiteFooter />
           <ScrollToTopButton />
         </LanguageProvider>

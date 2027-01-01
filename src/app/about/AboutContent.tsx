@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useLanguage } from "@/components/LanguageProvider";
 import { RESEARCHER_SOURCES } from "@/lib/researcherSources";
 
@@ -12,14 +13,16 @@ export default function AboutContent() {
       <p className="subtitle">{t.about.subtitle}</p>
 
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/about.png" alt={t.about.imageAlt} className="about-image" />
+      <img src="/about.jpg" width={1004} height={414} alt={t.about.imageAlt} className="about-image" />
 
       <div className="prose">
         <p>{t.about.p1}</p>
         <p>{t.about.p2}</p>
         <p>
           {t.about.p3Before}
-          <a href="/contact">{t.about.p3Link}</a>
+          <Link href="/feedback">{t.about.p3Feedback}</Link>
+          {t.about.p3Middle}
+          <Link href="/contact">{t.about.p3Link}</Link>
           {t.about.p3After}
         </p>
       </div>

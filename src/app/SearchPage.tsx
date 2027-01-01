@@ -606,6 +606,7 @@ export default function SearchPage({
               ਗੁਰਬਾਣੀ ਅਰਥ ਮਿਲਾਨ
             </p>
           )}
+          <p className="search-tagline">{t.search.tagline}</p>
         </div>
 
         <div className="mode-tabs" role="group" aria-label={t.search.modes}>

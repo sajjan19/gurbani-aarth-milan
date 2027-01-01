@@ -27,7 +27,11 @@ export function formatNumber(value: number | string, lang: Lang): string {
 
 export const translations = {
   en: {
+    footer: {
+      institute: "Guru Nanak Institute of Global Studies",
+    },
     nav: {
+      skip: "Skip to content",
       search: "Search",
       read: "Read",
       hukamnama: "Hukamnama",
@@ -41,6 +45,7 @@ export const translations = {
     },
     search: {
       title: "Gurbani Arth Milaan",
+      tagline: "Compare translations by 15 researchers, side by side.",
       modes: "Search by",
       modePhrase: "Word / Phrase",
       modeTranslation: "Translation",
@@ -176,7 +181,9 @@ export const translations = {
       imageAlt: "Hands resting on an open Guru Granth Sahib",
       p1: "Gurbani Arth Milaan is a search tool for the Guru Granth Sahib. Rather than showing a single translation for each verse, it brings together interpretations from 15 researchers (8 in Punjabi and 7 in English) side by side, so readers can compare how different scholars have understood the same line.",
       p2: "You can search by phrase or word (in Gurmukhi or in translation), by page (Ang) number, or by typing just the first letter of each word. Results can be filtered to show only the researchers you're interested in.",
-      p3Before: "This is an early version of the project, and it will keep growing. If you have feedback, corrections, or questions, reach out on the ",
+      p3Before: "This is an early version of the project, and it will keep growing. If you have ",
+      p3Feedback: "feedback",
+      p3Middle: ", corrections, or questions, reach out on the ",
       p3Link: "contact page",
       p3After: ".",
       sourcesHeading: "About the 15 Research Authors",
@@ -187,6 +194,7 @@ export const translations = {
     },
     contact: {
       title: "Contact Us",
+      intro: "Have a question or a correction? Write to us here.",
       name: "Name",
       email: "E-mail",
       phone: "Phone number",
@@ -209,8 +217,8 @@ export const translations = {
       email: "E-mail",
       phone: "Phone number",
       optional: "(optional)",
-      describe: "Tell us what happened",
-      describePlaceholder: "What you expected, and what you saw instead.",
+      describe: "Your feedback",
+      describePlaceholder: "An idea, a correction, or something that didn't work.",
       photos: "Photos",
       photosHint: (max: number) => `(optional, up to ${max})`,
       removePhoto: (filename: string) => `Remove ${filename}`,
@@ -227,7 +235,11 @@ export const translations = {
   },
 
   pa: {
+    footer: {
+      institute: "ਗੁਰੂ ਨਾਨਕ ਇੰਸਟੀਚਿਊਟ ਆਫ਼ ਗਲੋਬਲ ਸਟੱਡੀਜ਼",
+    },
     nav: {
+      skip: "ਸਿੱਧਾ ਸਮੱਗਰੀ ਤੇ ਜਾਓ",
       search: "ਖੋਜ",
       read: "ਪੜ੍ਹੋ",
       hukamnama: "ਹੁਕਮਨਾਮਾ",
@@ -241,6 +253,7 @@ export const translations = {
     },
     search: {
       title: "ਗੁਰਬਾਣੀ ਅਰਥ ਮਿਲਾਨ",
+      tagline: "੧੫ ਖੋਜਕਾਰਾਂ ਦੇ ਅਰਥਾਂ ਦੀ ਨਾਲ-ਨਾਲ ਤੁਲਨਾ ਕਰੋ।",
       modes: "ਖੋਜ ਦਾ ਤਰੀਕਾ",
       modePhrase: "ਸ਼ਬਦ / ਤੁਕ",
       modeTranslation: "ਅੰਗਰੇਜ਼ੀ ਅਰਥ",
@@ -376,7 +389,9 @@ export const translations = {
       imageAlt: "ਖੁੱਲ੍ਹੇ ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਉੱਤੇ ਹੱਥ",
       p1: "ਗੁਰਬਾਣੀ ਅਰਥ ਮਿਲਾਨ ਸ੍ਰੀ ਗੁਰੂ ਗ੍ਰੰਥ ਸਾਹਿਬ ਲਈ ਇੱਕ ਖੋਜ ਸਾਧਨ ਹੈ। ਹਰ ਤੁਕ ਲਈ ਇੱਕੋ ਅਰਥ ਦਿਖਾਉਣ ਦੀ ਥਾਂ, ਇਹ ੧੫ ਖੋਜਕਾਰਾਂ (੮ ਪੰਜਾਬੀ ਅਤੇ ੭ ਅੰਗਰੇਜ਼ੀ) ਦੇ ਅਰਥ ਨਾਲ-ਨਾਲ ਦਿਖਾਉਂਦਾ ਹੈ, ਤਾਂ ਜੋ ਪਾਠਕ ਵੇਖ ਸਕਣ ਕਿ ਵੱਖ-ਵੱਖ ਵਿਦਵਾਨਾਂ ਨੇ ਉਸੇ ਤੁਕ ਨੂੰ ਕਿਵੇਂ ਸਮਝਿਆ ਹੈ।",
       p2: "ਤੁਸੀਂ ਸ਼ਬਦ ਜਾਂ ਤੁਕ ਰਾਹੀਂ (ਗੁਰਮੁਖੀ ਜਾਂ ਅਰਥ ਵਿੱਚ), ਅੰਗ ਨੰਬਰ ਰਾਹੀਂ, ਜਾਂ ਹਰ ਸ਼ਬਦ ਦਾ ਪਹਿਲਾ ਅੱਖਰ ਲਿਖ ਕੇ ਖੋਜ ਸਕਦੇ ਹੋ। ਨਤੀਜਿਆਂ ਨੂੰ ਛਾਂਟ ਕੇ ਸਿਰਫ਼ ਉਹੀ ਖੋਜਕਾਰ ਵੇਖੇ ਜਾ ਸਕਦੇ ਹਨ ਜਿਨ੍ਹਾਂ ਵਿੱਚ ਤੁਹਾਡੀ ਦਿਲਚਸਪੀ ਹੈ।",
-      p3Before: "ਇਹ ਪ੍ਰੋਜੈਕਟ ਦਾ ਸ਼ੁਰੂਆਤੀ ਰੂਪ ਹੈ ਅਤੇ ਇਹ ਵਧਦਾ ਰਹੇਗਾ। ਜੇ ਤੁਹਾਡੇ ਕੋਲ ਸੁਝਾਅ, ਸੋਧਾਂ ਜਾਂ ਸਵਾਲ ਹਨ ਤਾਂ ",
+      p3Before: "ਇਹ ਪ੍ਰੋਜੈਕਟ ਦਾ ਸ਼ੁਰੂਆਤੀ ਰੂਪ ਹੈ ਅਤੇ ਇਹ ਵਧਦਾ ਰਹੇਗਾ। ਜੇ ਤੁਹਾਡੇ ਕੋਲ ",
+      p3Feedback: "ਸੁਝਾਅ",
+      p3Middle: ", ਸੋਧਾਂ ਜਾਂ ਸਵਾਲ ਹਨ ਤਾਂ ",
       p3Link: "ਸੰਪਰਕ ਪੰਨੇ",
       p3After: " ਰਾਹੀਂ ਦੱਸੋ।",
       sourcesHeading: "੧੫ ਖੋਜਕਾਰਾਂ ਬਾਰੇ",
@@ -387,6 +402,7 @@ export const translations = {
     },
     contact: {
       title: "ਸੰਪਰਕ ਕਰੋ",
+      intro: "ਕੋਈ ਸਵਾਲ ਜਾਂ ਸੋਧ ਹੈ? ਸਾਨੂੰ ਇੱਥੇ ਲਿਖੋ।",
       name: "ਨਾਮ",
       email: "ਈ-ਮੇਲ",
       phone: "ਫ਼ੋਨ ਨੰਬਰ",
@@ -409,8 +425,8 @@ export const translations = {
       email: "ਈ-ਮੇਲ",
       phone: "ਫ਼ੋਨ ਨੰਬਰ",
       optional: "(ਵਿਕਲਪਿਕ)",
-      describe: "ਸਾਨੂੰ ਦੱਸੋ ਕੀ ਹੋਇਆ",
-      describePlaceholder: "ਤੁਸੀਂ ਕੀ ਉਮੀਦ ਕੀਤੀ ਸੀ, ਅਤੇ ਇਸ ਦੀ ਥਾਂ ਕੀ ਦਿਖਿਆ।",
+      describe: "ਤੁਹਾਡਾ ਸੁਝਾਅ",
+      describePlaceholder: "ਕੋਈ ਵਿਚਾਰ, ਸੋਧ, ਜਾਂ ਜੋ ਠੀਕ ਨਹੀਂ ਚੱਲਿਆ।",
       photos: "ਤਸਵੀਰਾਂ",
       photosHint: (max: number) => `(ਵਿਕਲਪਿਕ, ਵੱਧ ਤੋਂ ਵੱਧ ${formatNumber(max, "pa")})`,
       removePhoto: (filename: string) => `${filename} ਹਟਾਓ`,

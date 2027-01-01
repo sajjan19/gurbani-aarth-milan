@@ -355,6 +355,33 @@ html:has(dialog[open]) {
   margin-top: 0.15rem;
 }
 
+.search-tagline {
+  margin-top: 0.6rem;
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 200;
+  padding: 0.7rem 1.25rem;
+  border-radius: 999px;
+  background: var(--fill);
+  color: #fff;
+  font-weight: 600;
+  transform: translateY(-5rem);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+#content:focus {
+  outline: none;
+}
+
 .subtitle {
   color: var(--muted-light);
   margin-top: 0.5rem;
@@ -903,9 +930,9 @@ html:has(dialog[open]) {
   max-width: 600px;
   /* Top margin so the filter doesn't crowd the search bar above it. */
   margin: 1.25rem auto 1.5rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.75rem 1rem;
+  border: 1px solid var(--blue);
+  border-radius: 999px;
+  padding: 0.75rem 1.25rem;
   background: var(--background);
   cursor: pointer;
   font-family: inherit;
@@ -992,7 +1019,7 @@ html:has(dialog[open]) {
   min-height: 2.75rem;
   padding: 0.6rem;
   border: none;
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--fill);
   color: #fff;
   font-weight: 600;
@@ -1079,7 +1106,7 @@ html:has(dialog[open]) {
   min-height: 2.75rem;
   padding: 0 0.9rem;
   border: 1px solid var(--blue);
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   color: var(--blue);
   font: inherit;
@@ -1667,11 +1694,23 @@ html:has(dialog[open]) {
 /* At the foot of the window on a short page. */
 .site-footer {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 1rem;
+  gap: 0.25rem 1.5rem;
   margin-top: auto;
   padding: 1rem;
   border-top: 1px solid var(--border);
+}
+
+.site-footer p {
+  font-size: 0.95rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.site-footer > div {
+  display: flex;
 }
 
 .site-footer a {
@@ -1787,6 +1826,13 @@ html:has(dialog[open]) {
   gap: 1.25rem;
   padding: 2rem 0;
   text-align: center;
+}
+
+.saved-empty > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
 }
 
 /* The logo is a single dark blue, which would vanish. */
@@ -1995,6 +2041,18 @@ html:has(dialog[open]) {
   color: var(--muted-light);
 }
 
+.contact-field input::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.35rem 1rem;
+  border: 1px solid var(--blue);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* Thumbnails of attached screenshots, each with its own remove control. */
 .photo-previews {
   display: flex;
@@ -2070,7 +2128,7 @@ html:has(dialog[open]) {
   margin-inline: auto;
   min-height: 3rem;
   padding: 0.65rem 2rem;
-  border-radius: 8px;
+  border-radius: 999px;
   border: none;
   background: var(--fill);
   color: #fff;
@@ -2553,6 +2611,7 @@ html:has(dialog[open]) {
   }
 
   .search-hero.with-results .title-gurmukhi,
+  .search-hero.with-results .search-tagline,
   .search-hero.with-results .search-hint {
     display: none;
   }

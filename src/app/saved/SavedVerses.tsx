@@ -17,9 +17,14 @@ export default function SavedVerses() {
       {verses.length === 0 ? (
         <div className="saved-empty">
           <p>{t.saved.empty}</p>
-          <Link href="/read" className="read-button primary">
-            {t.saved.startReading}
-          </Link>
+          <div>
+            <Link href="/read" className="read-button primary">
+              {t.saved.startReading}
+            </Link>
+            <Link href="/" className="read-button">
+              {t.nav.search}
+            </Link>
+          </div>
         </div>
       ) : (
         <>
