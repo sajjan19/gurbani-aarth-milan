@@ -12,7 +12,7 @@ export default function Home() {
   // real one takes over.
   return (
     <Suspense
-      fallback={<SearchPage researchers={researchers} urlMode="phrase" urlQuery="" />}
+      fallback={<SearchPage researchers={researchers} urlMode="phrase" urlQuery="" author={null} raag={null} />}
     >
       <SearchFromUrl researchers={researchers} />
     </Suspense>

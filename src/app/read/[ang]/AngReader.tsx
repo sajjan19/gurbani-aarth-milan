@@ -2,26 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronIcon } from "@/components/icons";
+import { useEffect } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
-import ResearcherFilter from "@/components/ResearcherFilter";
-import TranslationList from "@/components/TranslationList";
-import { useResearcherSelection } from "@/components/useResearcherSelection";
 import { saveReadingPlace, useReadingPlace } from "@/components/useReadingPlace";
-import type { AngLine, Researcher, VerseResult } from "@/lib/search";
+import VerseReader, { useComparing } from "@/components/VerseReader";
+import type { AngLine, Researcher } from "@/lib/search";
 import { FIRST_ANG, LAST_ANG } from "@/lib/ang";
-import { storedValue } from "@/lib/storedValue";
 import AngJump from "../AngJump";
-import CompareView from "./CompareView";
-
-// Kept, so that turning the page stays in the same view.
-const viewStore = storedValue("gam-read-view");
-
-function subscribeToHash(listener: () => void) {
-  window.addEventListener("hashchange", listener);
-  return () => window.removeEventListener("hashchange", listener);
-}
 
 export default function AngReader({
   ang,
@@ -37,49 +24,8 @@ export default function AngReader({
 }) {
   const { t, n } = useLanguage();
   const router = useRouter();
-  const { selectedIds, setSelectedIds } = useResearcherSelection(researchers);
-  const [openIds, setOpenIds] = useState<Set<number>>(new Set());
-  const allOpen = lines.length > 0 && lines.every((line) => openIds.has(line.id));
-
-  // Fifteen translations of a whole Ang outweigh its text many times over,
-  // so they are fetched when a line is first opened, for the Ang at once.
-  const [verses, setVerses] = useState<Map<number, VerseResult> | null>(null);
-  const [failed, setFailed] = useState(false);
-  const requested = useRef(false);
-
   const place = useReadingPlace();
-  const comparing = viewStore.use() === "compare";
-  // The verse a link pointed to. CSS :target misses in-app navigation.
-  const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash, () => "");
-
-  const loadTranslations = useCallback(() => {
-    if (requested.current) return;
-    requested.current = true;
-    fetch(`/api/search?mode=page&q=${ang}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`Translations failed: ${res.status}`);
-        const data: { results: VerseResult[] } = await res.json();
-        setVerses(new Map(data.results.map((v) => [v.id, v])));
-        setFailed(false);
-      })
-      .catch(() => {
-        requested.current = false;
-        setFailed(true);
-      });
-  }, [ang]);
-
-  useEffect(() => {
-    if (comparing) loadTranslations();
-  }, [comparing, loadTranslations]);
-
-  function toggle(id: number) {
-    loadTranslations();
-    setOpenIds((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }
+  const comparing = useComparing();
 
   // Opening Read, or following a link to one verse, shouldn't lose the place of someone partway through.
   useEffect(() => {
@@ -138,15 +84,6 @@ export default function AngReader({
     </div>
   );
 
-  const loadError = (
-    <p className="error" role="alert">
-      {t.read.translationsFailed}{" "}
-      <button type="button" className="pill-button" onClick={loadTranslations}>
-        {t.search.retry}
-      </button>
-    </p>
-  );
-
   return (
     <main className={comparing ? "page comparing" : "page"}>
       {pager(
@@ -156,84 +93,12 @@ export default function AngReader({
       )}
       {elsewhere}
 
-      <div className="reading-tools">
-        <div className="view-choice" role="group" aria-label={t.compare.view}>
-          <button type="button" aria-pressed={!comparing} className={comparing ? undefined : "active"} onClick={() => viewStore.set(null)}>
-            {t.compare.read}
-          </button>
-          <button type="button" aria-pressed={comparing} className={comparing ? "active" : undefined} onClick={() => viewStore.set("compare")}>
-            {t.compare.compare}
-          </button>
-        </div>
-        {!comparing && (
-          <div>
-            <ResearcherFilter
-              researchers={researchers}
-              selectedIds={selectedIds}
-              onChange={setSelectedIds}
-              floating={openIds.size > 0}
-              compact
-            />
-            <button
-              type="button"
-              className="reading-tool"
-              onClick={() => {
-                loadTranslations();
-                setOpenIds(allOpen ? new Set() : new Set(lines.map((line) => line.id)));
-              }}
-            >
-              {allOpen ? t.hukamnama.collapseAll : t.hukamnama.expandAll}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {comparing ? (
-        <>
-          {failed && loadError}
-          <CompareView lines={lines} verses={verses} failed={failed} researchers={researchers} />
-        </>
-      ) : (
-        <div className="reading">
-          {lines.map((line) => {
-            const open = openIds.has(line.id);
-            const verse = verses?.get(line.id);
-            return (
-              <div
-                key={line.id}
-                id={`verse-${line.verse}`}
-                className={`reading-line${open ? " open" : ""}${hash === `#verse-${line.verse}` ? " marked" : ""}`}
-              >
-                <button
-                  type="button"
-                  className="reading-toggle"
-                  onClick={() => toggle(line.id)}
-                  aria-expanded={open}
-                  aria-controls={`translations-${line.id}`}
-                >
-                  <span className="reading-phrase" lang="pa">
-                    {line.phrase}
-                  </span>
-                  <ChevronIcon open={open} />
-                </button>
-                {open && (
-                  <div id={`translations-${line.id}`} className="reading-translations">
-                    {verse ? (
-                      <TranslationList verse={verse} researchers={researchers} selectedIds={selectedIds} />
-                    ) : failed ? (
-                      loadError
-                    ) : (
-                      <p className="no-translations" role="status">
-                        {t.read.loadingTranslations}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <VerseReader
+        lines={lines}
+        researchers={researchers}
+        source={`mode=page&q=${ang}`}
+        anchor={(line) => `verse-${line.verse}`}
+      />
 
       {pager(
         <strong>

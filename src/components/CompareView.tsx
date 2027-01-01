@@ -1,10 +1,10 @@
 "use client";
 
-import { ComparePair, ComparePickers } from "@/components/Compare";
-import { useLanguage } from "@/components/LanguageProvider";
+import { ComparePair, ComparePickers } from "./Compare";
+import { useLanguage } from "./LanguageProvider";
 import type { AngLine, Researcher, VerseResult } from "@/lib/search";
 
-/** An Ang with two researchers' translations facing each other. */
+/** A run of verses with two researchers' translations facing each other. */
 export default function CompareView({
   lines,
   verses,

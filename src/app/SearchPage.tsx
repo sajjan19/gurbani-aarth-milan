@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import AuthorRaagFilter from "@/components/AuthorRaagFilter";
 import GurmukhiKeyboard from "@/components/GurmukhiKeyboard";
 import { ChevronIcon } from "@/components/icons";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -16,9 +17,11 @@ import {
   useSearchHistory,
 } from "@/components/useSearchHistory";
 import { useSuggestions } from "@/components/useSuggestions";
+import { findAuthor, findRaag, raagTitle } from "@/lib/authorship";
+import { matchInitials } from "@/lib/initials";
 import { numberResearchers } from "@/lib/researcherNumbers";
 import { applyTypedInput, convertTyped, type TypingMode } from "@/lib/romanInput";
-import type { Researcher, VerseResult } from "@/lib/search";
+import type { Researcher, VerseResult, Within } from "@/lib/search";
 import { joinStandingVowels } from "@/lib/standingVowels";
 import { matchesAllWords, translationPattern, translationWords } from "@/lib/translationTerms";
 
@@ -170,12 +173,15 @@ async function fetchSearch(
   mode: Mode,
   query: string,
   researcherIds: string,
+  within: Within,
   offset: number,
   signal?: AbortSignal
 ): Promise<SearchResponse> {
   const params = new URLSearchParams({ mode, q: query });
   if (offset > 0) params.set("offset", String(offset));
   if (researcherIds) params.set("researchers", researcherIds);
+  if (within.author) params.set("author", within.author);
+  if (within.raag) params.set("raag", within.raag);
   const res = await fetch(`/api/search?${params}`, { signal });
   if (!res.ok) throw new Error(`Search failed: ${res.status}`);
   return res.json();
@@ -188,6 +194,8 @@ export function SearchFromUrl({ researchers }: { researchers: Researcher[] }) {
       researchers={researchers}
       urlMode={parseMode(params.get("mode"))}
       urlQuery={params.get("q")?.trim() ?? ""}
+      author={findAuthor(params.get("author"))?.key ?? null}
+      raag={findRaag(params.get("raag"))?.key ?? null}
     />
   );
 }
@@ -199,10 +207,15 @@ export default function SearchPage({
   researchers,
   urlMode,
   urlQuery,
+  author,
+  raag,
 }: {
   researchers: Researcher[];
   urlMode: Mode;
   urlQuery: string;
+  /** Keys in authorship.ts, when the search is narrowed to one. */
+  author: string | null;
+  raag: string | null;
 }) {
   const { t, lang, n } = useLanguage();
   const { selectedIds, setSelectedIds } = useResearcherSelection(researchers);
@@ -279,7 +292,10 @@ export default function SearchPage({
           .map((r) => r.id)
           .join(",")
       : "";
-  const requestKey = JSON.stringify([urlKey, searchedResearchers, retries]);
+  // A page is a place already, so there these wait for the next search.
+  const withinAuthor = urlMode === "page" ? null : author;
+  const withinRaag = urlMode === "page" ? null : raag;
+  const requestKey = JSON.stringify([urlKey, searchedResearchers, withinAuthor, withinRaag, retries]);
   const wantsResults = urlQuery !== "" && !invalidPage;
   const loading = wantsResults && outcome?.key !== requestKey;
   const failed = wantsResults && !loading && outcome?.failed === true;
@@ -290,7 +306,8 @@ export default function SearchPage({
   useEffect(() => {
     if (!wantsResults) return;
     const controller = new AbortController();
-    fetchSearch(urlMode, urlQuery, searchedResearchers, 0, controller.signal)
+    const within = { author: withinAuthor, raag: withinRaag };
+    fetchSearch(urlMode, urlQuery, searchedResearchers, within, 0, controller.signal)
       .then((data) => {
         setOutcome({ key: requestKey, failed: false, mode: urlMode, query: urlQuery, data });
         if (data.total > 0 && askedFor.current === JSON.stringify([urlMode, urlQuery])) {
@@ -301,7 +318,7 @@ export default function SearchPage({
         if (!controller.signal.aborted) setOutcome({ key: requestKey, failed: true });
       });
     return () => controller.abort();
-  }, [wantsResults, urlMode, urlQuery, searchedResearchers, requestKey]);
+  }, [wantsResults, urlMode, urlQuery, searchedResearchers, withinAuthor, withinRaag, requestKey]);
 
   // The bottom Previous/Next leave the reader at the foot of the old page.
   // Scrolling waits for the new verses to be on screen: swapping them in
@@ -337,9 +354,16 @@ export default function SearchPage({
       if (failed) setRetries((r) => r + 1);
       return;
     }
+    show(nextMode, q, author, raag);
+  }
+
+  /** Puts a search in the address bar, which is what runs it. */
+  function show(nextMode: Mode, q: string, nextAuthor: string | null, nextRaag: string | null) {
     const params = new URLSearchParams();
     if (nextMode !== "phrase") params.set("mode", nextMode);
     if (q) params.set("q", q);
+    if (nextAuthor) params.set("author", nextAuthor);
+    if (nextRaag) params.set("raag", nextRaag);
     const search = params.toString();
     const address = search ? `/?${search}` : "/";
     // Back should return to earlier searches, not step through empty tabs.
@@ -422,7 +446,13 @@ export default function SearchPage({
     setLoadingMore(true);
     setMoreFailed(false);
     try {
-      const more = await fetchSearch(shown.mode, shown.query, searchedResearchers, results.length);
+      const more = await fetchSearch(
+        shown.mode,
+        shown.query,
+        searchedResearchers,
+        { author: withinAuthor, raag: withinRaag },
+        results.length
+      );
       setOutcome((now) =>
         // Ignored if another search has been run in the meantime.
         now && !now.failed && now.key === key
@@ -575,7 +605,10 @@ export default function SearchPage({
   // A word in roman letters may have been meant as English all along.
   const maybeEnglish = shown?.mode === "phrase" && /[a-z]/i.test(shown.query);
 
-  const gurmukhiPattern =
+  // For first letters, the words they stand for, which may be partway along.
+  const letters =
+    shown?.mode === "initials" ? (suggestion ?? shown.query).replace(/\s+/g, "") : null;
+  const phraseTerms =
     shown?.mode === "phrase"
       ? phrasePattern([searchedFor ?? suggestion ?? shown.query, shown.data.alternateQuery])
       : null;
@@ -591,7 +624,8 @@ export default function SearchPage({
     return matches.find((tr) => selectedIds.has(tr.researcherId)) ?? matches[0];
   }
 
-  const noMatchesAdvice = {
+  const narrowed = withinAuthor !== null || withinRaag !== null;
+  const noMatchesAdvice = narrowed ? null : {
     phrase: t.search.noMatchesPhrase,
     translation: t.search.noMatchesTranslation,
     page: null,
@@ -735,6 +769,14 @@ export default function SearchPage({
         floating={results.length > 0}
       />
 
+      {mode !== "page" && (
+        <AuthorRaagFilter
+          author={author}
+          raag={raag}
+          onChange={(nextAuthor, nextRaag) => show(urlMode, urlQuery, nextAuthor, nextRaag)}
+        />
+      )}
+
       {shown && !loading && (suggestion || searchedFor || maybeEnglish) && (
         <div className="search-suggestion">
           {searchedFor && <p>{t.search.notTogether(suggestion ?? shown.query)}</p>}
@@ -817,7 +859,12 @@ export default function SearchPage({
 
       {shown && !loading && results.length === 0 && (
         <div className="search-message" role="status">
-          <p>{t.search.noMatches}</p>
+          <p>{narrowed ? t.search.noMatchesWithin : t.search.noMatches}</p>
+          {narrowed && (
+            <button type="button" className="pill-button" onClick={() => show(urlMode, urlQuery, null, null)}>
+              {t.search.searchEverywhere}
+            </button>
+          )}
           {!!shown.data.didYouMean?.length && (
             <p className="search-examples">
               {t.search.didYouMean}
@@ -842,6 +889,8 @@ export default function SearchPage({
         {!failed &&
           results.map((v) => {
             const expanded = expandedVerseIds.has(v.id);
+            const gurmukhiPattern = letters ? phrasePattern([matchInitials(v.phrase, letters)]) : phraseTerms;
+            const source = [findAuthor(v.author)?.[lang], raagTitle(findRaag(v.raag)!, lang)].filter(Boolean);
             const match = englishPattern ? matchedTranslation(v) : undefined;
             return (
               <article key={v.id} className="verse-card accordion">
@@ -855,6 +904,7 @@ export default function SearchPage({
                   <span className="verse-toggle-text">
                     <span className="verse-meta">
                       {t.nav2.page} {n(v.page)}, {t.nav2.verse} {n(v.verse)}
+                      <span className="verse-source"> · {source.join(" · ")}</span>
                     </span>
                     <span className="verse-phrase" lang="pa">
                       <Highlighted text={v.phrase} pattern={gurmukhiPattern} />

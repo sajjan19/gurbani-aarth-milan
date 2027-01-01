@@ -16,10 +16,14 @@ CREATE TABLE verses (
   phrase TEXT NOT NULL,
   phrase_initials TEXT NOT NULL,           -- space-separated first letter of each word
   phrase_initials_compact TEXT NOT NULL,   -- same, with spaces removed, for initials search
+  shabad INTEGER NOT NULL,                 -- counted from 1 through the whole text
+  author TEXT,                             -- key in src/lib/authorship.ts; absent for Raag Maalaa
+  raag TEXT NOT NULL,                      -- likewise
   UNIQUE (page, verse)
 );
 
 CREATE INDEX idx_verses_initials_compact ON verses (phrase_initials_compact);
+CREATE INDEX idx_verses_shabad ON verses (shabad);
 
 -- A researcher's translation of a given verse (absent = not yet translated).
 -- Clustered on (verse_id, researcher_id): every lookup is "translations for

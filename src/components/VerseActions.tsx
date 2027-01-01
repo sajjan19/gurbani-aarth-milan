@@ -2,19 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { cite, versePath } from "@/lib/citation";
+import { cite, shabadPath, versePath } from "@/lib/citation";
 import CopyButton, { useBriefStatus } from "./CopyButton";
 import { BookmarkIcon } from "./icons";
 import { useLanguage } from "./LanguageProvider";
 import { toggleSaved, useSavedVerses } from "./useSavedVerses";
 
-/** Save, copy, share and compare, for one verse. */
+/** Save, copy, share, compare and read in place, for one verse. */
 export default function VerseActions({
   verse,
   comparing,
   onCompare,
 }: {
-  verse: { page: number; verse: number; phrase: string };
+  verse: { page: number; verse: number; phrase: string; shabad: number | null };
   comparing: boolean;
   onCompare: () => void;
 }) {
@@ -59,6 +59,11 @@ export default function VerseActions({
       <button type="button" className="verse-action" onClick={onCompare}>
         {comparing ? t.compare.showAll : t.compare.compare}
       </button>
+      {verse.shabad !== null && !pathname.startsWith("/shabad/") && (
+        <Link href={shabadPath(verse.shabad, verse)} className="verse-action" prefetch={false}>
+          {t.shabad.whole}
+        </Link>
+      )}
       {!pathname.startsWith("/read/") && (
         <Link href={versePath(verse)} className="verse-action" prefetch={false}>
           {t.read.readAng(n(verse.page))}

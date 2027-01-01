@@ -96,6 +96,9 @@ export default async function HukamnamaPage() {
           verse: 0,
           line: v.lineNo,
           phrase: v.verse.unicode,
+          shabad: null,
+          author: null,
+          raag: null,
           translations: [],
         }
       );

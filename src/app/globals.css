@@ -1247,6 +1247,50 @@ html:has(dialog[open]) {
   gap: 1.25rem;
 }
 
+/* Who a search is limited to, and where. Beside the researcher filter, which
+   is about whose translations are shown. */
+.author-raag {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  max-width: 600px;
+  margin: -0.75rem auto 1.5rem;
+}
+
+.author-raag select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 2rem 0 1rem;
+  border: 1px solid var(--input-border);
+  border-radius: 999px;
+  appearance: none;
+  /* An arrow of its own: the browser's sits hard against the round end. */
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) right 1.2rem center / 0.35rem 0.35rem no-repeat,
+    linear-gradient(-45deg, transparent 50%, currentColor 50%) right 0.85rem center / 0.35rem 0.35rem no-repeat,
+    var(--background);
+  color: var(--blue);
+  /* 16px, or a phone zooms in on it. */
+  font: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.author-raag select.chosen {
+  border-color: var(--blue);
+  background-color: var(--blue-light);
+}
+
+.search-message .pill-button {
+  margin-top: 0.75rem;
+}
+
+.verse-source {
+  color: var(--muted);
+}
+
 /* Why a verse is in the results, when it is the translation that matched. */
 .verse-match {
   display: block;
@@ -1429,6 +1473,57 @@ html:has(dialog[open]) {
 
 .reading-line.marked {
   background: color-mix(in srgb, var(--orange) 16%, transparent);
+}
+
+/* Where a shabad runs on to the next page. */
+.reading-page {
+  margin: 0.5rem 1.25rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.shabad-heading {
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.page .shabad-heading h1 {
+  margin: 0 0 0.25rem;
+}
+
+.shabad-heading p {
+  margin: 0;
+  font-weight: 600;
+  color: var(--blue);
+  text-wrap: balance;
+}
+
+.shabad-heading a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: inherit;
+}
+
+.shabad-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.shabad-source {
+  margin-top: 1.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.shabad-source a {
+  color: var(--blue);
 }
 
 .read-intro {

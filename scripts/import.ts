@@ -4,11 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
 import * as XLSX from "xlsx";
+import { findAuthor, findRaag } from "../src/lib/authorship";
+import { computeInitials } from "../src/lib/initials";
 
 const PROJECT_ROOT = path.join(__dirname, "..");
 const SOURCE_DIR = path.join(PROJECT_ROOT, "data", "source-xlsx");
 const DB_PATH = path.join(PROJECT_ROOT, "data", "gurbani.db");
 const SCHEMA_PATH = path.join(PROJECT_ROOT, "data", "schema.sql");
+const SHABADS_PATH = path.join(PROJECT_ROOT, "data", "shabads.json");
 
 // Column order matches the spreadsheet headers exactly.
 // The "shabdarath" key below is written with explicit \uXXXX escapes for
@@ -39,14 +42,18 @@ const RESEARCHERS: { key: string; displayName: string; language: "pa" | "en" }[]
   { key: "Kartar S", displayName: "Kartar S", language: "en" },
 ];
 
-function computeInitials(phrase: string): string[] {
-  const tokens = phrase.split(/\s+/).filter(Boolean);
-  const initials: string[] = [];
-  for (const token of tokens) {
-    const match = token.match(/[਀-੿A-Za-z]/);
-    if (match) initials.push(match[0]);
+// Where each shabad begins, in order, with its author and raag. Everything up
+// to the next one belongs to it. See data/shabads-source.md.
+type Shabad = [page: number, verse: number, author: string | null, raag: string];
+
+function readShabads(): Shabad[] {
+  const shabads: Shabad[] = JSON.parse(fs.readFileSync(SHABADS_PATH, "utf8"));
+  for (const [page, verse, author, raag] of shabads) {
+    if ((author !== null && !findAuthor(author)) || !findRaag(raag)) {
+      throw new Error(`Unknown author or raag in shabads.json at page ${page}, verse ${verse}`);
+    }
   }
-  return initials;
+  return shabads;
 }
 
 function main() {
@@ -66,7 +73,7 @@ function main() {
   });
 
   const insertVerse = db.prepare(
-    "INSERT INTO verses (page, verse, line, phrase, phrase_initials, phrase_initials_compact) VALUES (?, ?, ?, ?, ?, ?)"
+    "INSERT INTO verses (page, verse, line, phrase, phrase_initials, phrase_initials_compact, shabad, author, raag) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
   );
   const insertTranslation = db.prepare(
     "INSERT INTO translations (verse_id, researcher_id, text) VALUES (?, ?, ?)"
@@ -88,6 +95,10 @@ function main() {
     .readdirSync(SOURCE_DIR)
     .filter((f) => f.endsWith(".xlsx"))
     .sort((a, b) => parseInt(a) - parseInt(b));
+
+  const shabads = readShabads();
+  // Counted from 1, so this is also how many have begun.
+  let shabad = 0;
 
   let verseCount = 0;
   let translationCount = 0;
@@ -116,6 +127,11 @@ function main() {
           continue;
         }
 
+        // The files and their rows are in reading order.
+        const next = shabads[shabad];
+        if (next && next[0] === page && next[1] === verse) shabad++;
+        const [, , author, raag] = shabads[shabad - 1];
+
         const initials = computeInitials(phrase);
         const verseInfo = insertVerse.run(
           page,
@@ -123,7 +139,10 @@ function main() {
           typeof line === "number" ? line : null,
           phrase,
           initials.join(" "),
-          initials.join("")
+          initials.join(""),
+          shabad,
+          author,
+          raag
         );
         const verseId = verseInfo.lastInsertRowid as number;
         verseCount++;
@@ -159,6 +178,12 @@ function main() {
     // Fold this file's writes into the database before moving on, so the
     // write-ahead log doesn't grow to the size of the database itself.
     db.pragma("wal_checkpoint(TRUNCATE)");
+  }
+
+  // Every one is matched to an exact verse, so a spreadsheet that gains or
+  // loses a verse would otherwise quietly give the rest the wrong author.
+  if (shabad !== shabads.length) {
+    throw new Error(`Only ${shabad} of ${shabads.length} shabads in shabads.json were found in the spreadsheets.`);
   }
 
   console.log(`Imported ${verseCount} verses, ${translationCount} translations from ${files.length} files.`);

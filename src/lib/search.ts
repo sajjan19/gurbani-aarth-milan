@@ -22,8 +22,27 @@ export type VerseResult = {
   verse: number;
   line: number | null;
   phrase: string;
+  /** Which shabad it is in; null for a line that is not in our text. */
+  shabad: number | null;
+  /** Keys in authorship.ts. */
+  author: string | null;
+  raag: string | null;
   translations: VerseTranslation[];
 };
+
+/** Narrows a search to one author, one raag, or both. */
+export type Within = { author: string | null; raag: string | null };
+const ANYWHERE: Within = { author: null, raag: null };
+
+const VERSE_COLUMNS = "v.id, v.page, v.verse, v.line, v.phrase, v.shabad, v.author, v.raag";
+
+// Added to a WHERE clause over verses v.
+function within({ author, raag }: Within): { sql: string; params: string[] } {
+  return {
+    sql: (author ? " AND v.author = ?" : "") + (raag ? " AND v.raag = ?" : ""),
+    params: [author, raag].filter((key) => key !== null),
+  };
+}
 
 export const PAGE_SIZE = 50;
 
@@ -152,18 +171,19 @@ function phraseMatchTier(phrase: string, term: string): number {
 export function searchByPhrase(
   queries: string | string[],
   researcherIds: number[] | null,
-  offset = 0
+  offset = 0,
+  where = ANYWHERE
 ): SearchPage {
   const candidates = Array.isArray(queries) ? queries : [queries];
   const usable = candidates.filter((q) => q.trim().length > 0);
   if (usable.length === 0) return { results: [], total: 0 };
 
   const [primary, ...alternates] = usable;
-  const { matches, loose } = phraseMatches(primary);
+  const { matches, loose } = phraseMatches(primary, where);
 
   if (matches.length < PAGE_SIZE) {
     const seen = new Set(matches.map((r) => r.id));
-    const fillers = alternates.flatMap((term) => phraseMatches(term).matches);
+    const fillers = alternates.flatMap((term) => phraseMatches(term, where).matches);
     // Lookalikes are better than nothing, but only better than nothing.
     if (matches.length === 0 && fillers.length === 0) fillers.push(...loose);
     for (const row of fillers) {
@@ -183,18 +203,19 @@ export function searchByPhrase(
 // Every verse the index returns for a term, split into real matches and
 // loose ones. The index ignores some vowel signs, so it also returns verses
 // that only share the consonants; those are kept apart rather than counted.
-function phraseMatches(term: string): { matches: VerseRow[]; loose: VerseRow[] } {
+function phraseMatches(term: string, where: Within): { matches: VerseRow[]; loose: VerseRow[] } {
+  const narrowed = within(where);
   const rows = getDb()
     .prepare(
       `
-      SELECT v.id, v.page, v.verse, v.line, v.phrase
+      SELECT ${VERSE_COLUMNS}
       FROM search_fts f
       JOIN verses v ON v.id = f.verse_id
-      WHERE f.text MATCH ?
+      WHERE f.text MATCH ?${narrowed.sql}
       ORDER BY v.page, v.verse
       `
     )
-    .all(`"${escapeFtsPhrase(term)}"*`) as VerseRow[];
+    .all(`"${escapeFtsPhrase(term)}"*`, ...narrowed.params) as VerseRow[];
 
   const byTier: VerseRow[][] = [[], [], []];
   for (const row of rows) byTier[phraseMatchTier(row.phrase, term)].push(row);
@@ -214,7 +235,8 @@ function phraseMatches(term: string): { matches: VerseRow[]; loose: VerseRow[] }
 export function searchByTranslation(
   query: string,
   researcherIds: number[] | null,
-  offset = 0
+  offset = 0,
+  where = ANYWHERE
 ): SearchPage {
   const words = translationWords(query);
   if (words.length === 0) return { results: [], total: 0 };
@@ -226,19 +248,21 @@ export function searchByTranslation(
   const columns = wanted.length > 0 ? wanted : english;
 
   const db = getDb();
+  const narrowed = within(where);
+  const only = narrowed.sql ? `AND rowid IN (SELECT v.id FROM verses v WHERE 1${narrowed.sql})` : "";
   const find = db
-    .prepare("SELECT rowid FROM translations_fts WHERE translations_fts MATCH ? ORDER BY rank, rowid")
+    .prepare(`SELECT rowid FROM translations_fts WHERE translations_fts MATCH ? ${only} ORDER BY rank, rowid`)
     .pluck();
   const inOneColumn = (expression: string) =>
     columns.map((id) => `(r${id} : (${expression}))`).join(" OR ");
 
-  const together = words.length > 1 ? (find.all(inOneColumn(ftsExactPhrase(query))) as number[]) : [];
-  const ids = [...new Set([...together, ...(find.all(inOneColumn(ftsAllWords(words))) as number[])])];
+  const together = words.length > 1 ? (find.all(inOneColumn(ftsExactPhrase(query)), ...narrowed.params) as number[]) : [];
+  const ids = [...new Set([...together, ...(find.all(inOneColumn(ftsAllWords(words)), ...narrowed.params) as number[])])];
 
   const shown = ids.slice(offset, offset + PAGE_SIZE);
   const rows = db
     .prepare(
-      `SELECT id, page, verse, line, phrase FROM verses WHERE id IN (${shown.map(() => "?").join(",")})`
+      `SELECT ${VERSE_COLUMNS} FROM verses v WHERE v.id IN (${shown.map(() => "?").join(",")})`
     )
     .all(...shown) as VerseRow[];
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -251,12 +275,12 @@ export function searchByTranslation(
   };
 }
 
-export type AngLine = Pick<VerseResult, "id" | "verse" | "phrase">;
+export type AngLine = Pick<VerseResult, "id" | "page" | "verse" | "phrase">;
 
 /** The text of one Ang, without its translations. */
 export function getAngLines(ang: number): AngLine[] {
   return getDb()
-    .prepare("SELECT id, verse, phrase FROM verses WHERE page = ? ORDER BY verse")
+    .prepare("SELECT id, page, verse, phrase FROM verses WHERE page = ? ORDER BY verse")
     .all(ang) as AngLine[];
 }
 
@@ -270,30 +294,73 @@ export function getVerseTexts(places: { page: number; verse: number }[]) {
 
 export function searchByPage(page: number, researcherIds: number[] | null): SearchPage {
   const rows = getDb()
-    .prepare("SELECT id, page, verse, line, phrase FROM verses WHERE page = ? ORDER BY verse")
+    .prepare(`SELECT ${VERSE_COLUMNS} FROM verses v WHERE v.page = ? ORDER BY v.verse`)
     .all(page) as VerseRow[];
 
   return { results: attachTranslations(rows, researcherIds), total: rows.length };
 }
 
+export type Shabad = {
+  id: number;
+  author: string | null;
+  raag: string;
+  lines: AngLine[];
+};
+
+/** How many shabads there are, which is also the number of the last. */
+export function countShabads(): number {
+  return getDb().prepare("SELECT MAX(shabad) FROM verses").pluck().get() as number;
+}
+
+/** The text of one shabad, without its translations. */
+export function getShabad(id: number): Shabad | null {
+  const rows = getDb()
+    .prepare(`SELECT ${VERSE_COLUMNS} FROM verses v WHERE v.shabad = ? ORDER BY v.page, v.verse`)
+    .all(id) as VerseRow[];
+  if (rows.length === 0) return null;
+  return {
+    id,
+    author: rows[0].author,
+    raag: rows[0].raag!,
+    lines: rows.map(({ id, page, verse, phrase }) => ({ id, page, verse, phrase })),
+  };
+}
+
+export function searchByShabad(id: number, researcherIds: number[] | null): SearchPage {
+  const rows = getDb()
+    .prepare(`SELECT ${VERSE_COLUMNS} FROM verses v WHERE v.shabad = ? ORDER BY v.page, v.verse`)
+    .all(id) as VerseRow[];
+
+  return { results: attachTranslations(rows, researcherIds), total: rows.length };
+}
+
+// One or two letters in a row turn up inside nearly every verse, so those
+// are only looked for at the start.
+const MIN_LETTERS_INSIDE = 3;
+
+// Verses that begin with the letters come first, then those that have them
+// partway through, each in page order.
 export function searchByInitials(
   initials: string,
   researcherIds: number[] | null,
-  offset = 0
+  offset = 0,
+  where = ANYWHERE
 ): SearchPage {
   const compact = initials.replace(/\s+/g, "");
   if (!compact) return { results: [], total: 0 };
 
   const db = getDb();
-  const total = db
-    .prepare("SELECT COUNT(*) FROM verses WHERE phrase_initials_compact LIKE ?")
-    .pluck()
-    .get(`${compact}%`) as number;
+  const narrowed = within(where);
+  const starts = `${compact}%`;
+  const anywhere = compact.length >= MIN_LETTERS_INSIDE ? `%${starts}` : starts;
+  const from = `FROM verses v WHERE v.phrase_initials_compact LIKE ?${narrowed.sql}`;
+  const total = db.prepare(`SELECT COUNT(*) ${from}`).pluck().get(anywhere, ...narrowed.params) as number;
   const rows = db
     .prepare(
-      "SELECT id, page, verse, line, phrase FROM verses WHERE phrase_initials_compact LIKE ? ORDER BY page, verse LIMIT ? OFFSET ?"
+      `SELECT ${VERSE_COLUMNS} ${from}
+       ORDER BY v.phrase_initials_compact LIKE ? DESC, v.page, v.verse LIMIT ? OFFSET ?`
     )
-    .all(`${compact}%`, PAGE_SIZE, offset) as VerseRow[];
+    .all(anywhere, ...narrowed.params, starts, PAGE_SIZE, offset) as VerseRow[];
 
   return { results: attachTranslations(rows, researcherIds), total };
 }
@@ -359,7 +426,7 @@ export function matchVersesInOrder(
   const targetPhrases = lines.map((l) => l.phrase);
   const db = getDb();
   const rows = db
-    .prepare("SELECT id, page, verse, line, phrase FROM verses WHERE page = ? ORDER BY verse")
+    .prepare(`SELECT ${VERSE_COLUMNS} FROM verses v WHERE v.page = ? ORDER BY v.verse`)
     .all(page) as Omit<VerseResult, "translations">[];
   if (rows.length === 0) return targetPhrases.map(() => null);
 
