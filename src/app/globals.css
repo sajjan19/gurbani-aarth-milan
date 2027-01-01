@@ -28,6 +28,8 @@
   --muted: #555;
   --muted-light: #666;
   --surface: #f5f8fd;
+  /* The shadow under what should look raised. */
+  --lift: rgba(18, 55, 100, 0.18);
   --input-border: #8793a3;
   --key-hover: #f6f9ff;
   --key-active: #c9d8f0;
@@ -54,6 +56,7 @@
   --muted: #b3bac5;
   --muted-light: #a3abb7;
   --surface: #1b212b;
+  --lift: rgba(0, 0, 0, 0.5);
   --key-hover: #2c3a52;
   --key-active: #3a4c6b;
   --key-command: #31425f;
@@ -78,6 +81,7 @@
     --muted: #b3bac5;
     --muted-light: #a3abb7;
     --surface: #1b212b;
+    --lift: rgba(0, 0, 0, 0.5);
     --key-hover: #2c3a52;
     --key-active: #3a4c6b;
     --key-command: #31425f;
@@ -442,10 +446,20 @@ html:has(dialog[open]) {
   white-space: nowrap;
   border: 1px solid var(--blue);
   border-radius: 999px;
-  background: transparent;
+  background: var(--background);
+  box-shadow: 0 2px 5px var(--lift);
   color: var(--blue);
   cursor: pointer;
   font-size: 0.9rem;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Only where there is a pointer: on a phone, hover sticks after a tap. */
+@media (hover: hover) {
+  .mode-tab:not(.active):hover {
+    background: var(--blue-light);
+    box-shadow: 0 3px 8px var(--lift);
+  }
 }
 
 .mode-tab.active {
@@ -591,21 +605,21 @@ html:has(dialog[open]) {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.4rem 0.4rem 0.4rem 1.25rem;
-  border: 1px solid var(--border);
+  padding: 0.55rem 0.55rem 0.55rem 1.4rem;
+  border: 2px solid var(--blue);
   border-radius: 999px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  background: var(--background);
+  box-shadow: 0 6px 18px var(--lift);
   transition: box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
 .search-bar:hover {
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 24px var(--lift);
 }
 
 /* The ring for the input inside, drawn around the whole bar. */
 .search-bar:has(.search-input:focus-visible) {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 1px var(--blue), 0 2px 10px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent), 0 8px 24px var(--lift);
 }
 
 .search-input {
@@ -948,7 +962,7 @@ html:has(dialog[open]) {
   max-width: 600px;
   /* Top margin so the filter doesn't crowd the search bar above it. */
   margin: 1.25rem auto 1.5rem;
-  border: 1px solid var(--blue);
+  border: 1px solid var(--input-border);
   border-radius: 999px;
   padding: 0.75rem 1.25rem;
   background: var(--background);
