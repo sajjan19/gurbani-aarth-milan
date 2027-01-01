@@ -104,6 +104,15 @@ export function findRaag(key: string | null | undefined): Raag | null {
   return RAAGS.find((r) => r.key === key) ?? null;
 }
 
+/** Author and raag on one line; only the raag where no author is given. */
+export function authorAndRaag(
+  { author, raag }: { author: string | null; raag: string | null },
+  lang: "en" | "pa"
+): string {
+  const found = findRaag(raag);
+  return [findAuthor(author)?.[lang], found && raagTitle(found, lang)].filter(Boolean).join(" · ");
+}
+
 /** The raag's name as it reads on its own, outside a list of raags. */
 export function raagTitle(raag: Raag, lang: "en" | "pa"): string {
   if (raag.group !== "raags" || raag.key === "siree") return raag[lang];

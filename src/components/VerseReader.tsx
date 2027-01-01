@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { authorAndRaag } from "@/lib/authorship";
 import type { AngLine, Researcher, VerseResult } from "@/lib/search";
 import { storedValue } from "@/lib/storedValue";
 import CompareView from "./CompareView";
@@ -33,6 +35,8 @@ export default function VerseReader({
   researchers,
   source,
   anchor,
+  divide,
+  continued = false,
 }: {
   lines: AngLine[];
   researchers: Researcher[];
@@ -40,8 +44,12 @@ export default function VerseReader({
   source: string;
   /** The id a link to a verse points at. */
   anchor: (line: AngLine) => string;
+  /** What to mark the start of: each shabad on a page, or each new page in a shabad. */
+  divide: "shabads" | "pages";
+  /** Whether the first shabad began before these lines. */
+  continued?: boolean;
 }) {
-  const { t, n } = useLanguage();
+  const { t, lang, n } = useLanguage();
   const { selectedIds, setSelectedIds } = useResearcherSelection(researchers);
   const [openIds, setOpenIds] = useState<Set<number>>(new Set());
   const allOpen = lines.length > 0 && lines.every((line) => openIds.has(line.id));
@@ -83,6 +91,30 @@ export default function VerseReader({
       if (!next.delete(id)) next.add(id);
       return next;
     });
+  }
+
+  function divider(i: number) {
+    const line = lines[i];
+    const before = lines[i - 1];
+    if (divide === "pages") {
+      return before && before.page !== line.page ? (
+        <p className="reading-page">
+          {t.nav2.page} {n(line.page)}
+        </p>
+      ) : null;
+    }
+    if (before?.shabad === line.shabad) return null;
+    return (
+      <div className="shabad-mark">
+        <h2>
+          {authorAndRaag(line, lang)}
+          {i === 0 && continued && <span> ({t.shabad.continued})</span>}
+        </h2>
+        <Link href={`/shabad/${line.shabad}`} prefetch={false}>
+          {t.shabad.whole}
+        </Link>
+      </div>
+    );
   }
 
   const loadError = (
@@ -131,7 +163,7 @@ export default function VerseReader({
       {comparing ? (
         <>
           {failed && loadError}
-          <CompareView lines={lines} verses={verses} failed={failed} researchers={researchers} />
+          <CompareView lines={lines} divider={divider} verses={verses} failed={failed} researchers={researchers} />
         </>
       ) : (
         <div className="reading">
@@ -140,11 +172,7 @@ export default function VerseReader({
             const verse = verses?.get(line.id);
             return (
               <Fragment key={line.id}>
-                {i > 0 && line.page !== lines[i - 1].page && (
-                  <p className="reading-page">
-                    {t.nav2.page} {n(line.page)}
-                  </p>
-                )}
+                {divider(i)}
                 <div
                   id={anchor(line)}
                   className={`reading-line${open ? " open" : ""}${hash === `#${anchor(line)}` ? " marked" : ""}`}

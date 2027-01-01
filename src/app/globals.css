@@ -963,12 +963,12 @@ html:has(dialog[open]) {
   /* Top margin so the filter doesn't crowd the search bar above it. */
   margin: 1.25rem auto 1.5rem;
   border: 1px solid var(--input-border);
-  border-radius: 999px;
-  padding: 0.75rem 1.25rem;
+  border-radius: 10px;
+  padding: 0.7rem 1.1rem;
   background: var(--background);
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--blue);
   text-align: left;
@@ -1261,21 +1261,28 @@ html:has(dialog[open]) {
   width: 100%;
   min-width: 0;
   min-height: 2.75rem;
-  padding: 0 2rem 0 1rem;
+  padding: 0 1.9rem 0 0.9rem;
   border: 1px solid var(--input-border);
-  border-radius: 999px;
+  border-radius: 10px;
   appearance: none;
-  /* An arrow of its own: the browser's sits hard against the round end. */
+  /* An arrow of its own: the browser's sits hard against the edge. */
   background:
     linear-gradient(45deg, transparent 50%, currentColor 50%) right 1.2rem center / 0.35rem 0.35rem no-repeat,
     linear-gradient(-45deg, transparent 50%, currentColor 50%) right 0.85rem center / 0.35rem 0.35rem no-repeat,
     var(--background);
   color: var(--blue);
-  /* 16px, or a phone zooms in on it. */
   font: inherit;
+  font-size: 0.9rem;
   font-weight: 600;
   text-overflow: ellipsis;
   cursor: pointer;
+}
+
+/* Any smaller and a phone zooms in when it is tapped. */
+@media (pointer: coarse) {
+  .author-raag select {
+    font-size: 1rem;
+  }
 }
 
 .author-raag select.chosen {
@@ -1484,35 +1491,85 @@ html:has(dialog[open]) {
   color: var(--muted);
 }
 
-.shabad-heading {
-  margin-bottom: 1.5rem;
-  text-align: center;
+/* Where each shabad on a page begins. */
+.shabad-mark {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.75rem 1.25rem 0;
+  border-top: 1px solid var(--border);
 }
 
-.page .shabad-heading h1 {
-  margin: 0 0 0.25rem;
+.reading > .shabad-mark:first-child {
+  margin-top: -0.5rem;
+  border-top: none;
 }
 
-.shabad-heading p {
+.compare > .shabad-mark {
+  margin-inline: 0;
+  border-top: none;
+}
+
+.shabad-mark h2 {
   margin: 0;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: var(--blue);
-  text-wrap: balance;
+  color: var(--muted);
 }
 
-.shabad-heading a {
+.shabad-mark h2 span {
+  font-weight: 400;
+}
+
+.shabad-mark a {
+  flex: none;
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--blue);
+  text-decoration: none;
 }
 
-.shabad-nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-top: 2rem;
+.shabad-mark a:hover {
+  text-decoration: underline;
+}
+
+.shabad-by {
+  margin: 1rem 0;
+  text-align: center;
+  font-weight: 600;
+  color: var(--orange-text);
+}
+
+.view-choice.read-by {
+  margin: 0 auto 1.25rem;
+}
+
+.view-choice a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1.2rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--blue);
+}
+
+.view-choice a:focus-visible {
+  outline-offset: -3px;
+}
+
+.view-choice a:hover {
+  background: var(--blue-light);
+}
+
+.view-choice a.active {
+  background: var(--fill);
+  color: #fff;
 }
 
 .shabad-source {
@@ -2787,6 +2844,14 @@ html:has(dialog[open]) {
   .reading-tools,
   .reading-tools > div:last-child {
     justify-content: center;
+  }
+}
+
+/* The longest labels only just fit side by side on the smallest phones. */
+@media (max-width: 359px) {
+  .pager .read-button {
+    padding-inline: 0.25rem;
+    font-size: 0.8125rem;
   }
 }
 

@@ -275,13 +275,36 @@ export function searchByTranslation(
   };
 }
 
-export type AngLine = Pick<VerseResult, "id" | "page" | "verse" | "phrase">;
+export type AngLine = Pick<VerseResult, "id" | "page" | "verse" | "phrase" | "shabad" | "author" | "raag">;
+const LINE_COLUMNS = "v.id, v.page, v.verse, v.phrase, v.shabad, v.author, v.raag";
+
+export type Ang = {
+  lines: AngLine[];
+  /** Whether the first shabad on it began on an earlier page. */
+  continued: boolean;
+  /** Where to go on from here when reading by shabad. */
+  shabad: number;
+};
+
+/** The first shabad to begin on a page, or the one that fills it. */
+export function shabadOnPage(ang: number): number {
+  return getDb()
+    .prepare(
+      `SELECT v.shabad FROM verses v WHERE v.page = ?
+       ORDER BY (SELECT MIN(w.page) FROM verses w WHERE w.shabad = v.shabad) < v.page, v.verse LIMIT 1`
+    )
+    .pluck()
+    .get(ang) as number;
+}
 
 /** The text of one Ang, without its translations. */
-export function getAngLines(ang: number): AngLine[] {
-  return getDb()
-    .prepare("SELECT id, page, verse, phrase FROM verses WHERE page = ? ORDER BY verse")
+export function getAng(ang: number): Ang {
+  const db = getDb();
+  const lines = db
+    .prepare(`SELECT ${LINE_COLUMNS} FROM verses v WHERE v.page = ? ORDER BY v.verse`)
     .all(ang) as AngLine[];
+  const begins = db.prepare("SELECT MIN(page) FROM verses WHERE shabad = ?").pluck().get(lines[0].shabad);
+  return { lines, continued: begins !== ang, shabad: shabadOnPage(ang) };
 }
 
 /** The text of verses given by place, in the order asked; unknown ones are left out. */
@@ -314,16 +337,11 @@ export function countShabads(): number {
 
 /** The text of one shabad, without its translations. */
 export function getShabad(id: number): Shabad | null {
-  const rows = getDb()
-    .prepare(`SELECT ${VERSE_COLUMNS} FROM verses v WHERE v.shabad = ? ORDER BY v.page, v.verse`)
-    .all(id) as VerseRow[];
-  if (rows.length === 0) return null;
-  return {
-    id,
-    author: rows[0].author,
-    raag: rows[0].raag!,
-    lines: rows.map(({ id, page, verse, phrase }) => ({ id, page, verse, phrase })),
-  };
+  const lines = getDb()
+    .prepare(`SELECT ${LINE_COLUMNS} FROM verses v WHERE v.shabad = ? ORDER BY v.page, v.verse`)
+    .all(id) as AngLine[];
+  if (lines.length === 0) return null;
+  return { id, author: lines[0].author, raag: lines[0].raag!, lines };
 }
 
 export function searchByShabad(id: number, researcherIds: number[] | null): SearchPage {

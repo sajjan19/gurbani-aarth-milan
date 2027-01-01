@@ -17,7 +17,7 @@ import {
   useSearchHistory,
 } from "@/components/useSearchHistory";
 import { useSuggestions } from "@/components/useSuggestions";
-import { findAuthor, findRaag, raagTitle } from "@/lib/authorship";
+import { authorAndRaag, findAuthor, findRaag } from "@/lib/authorship";
 import { matchInitials } from "@/lib/initials";
 import { numberResearchers } from "@/lib/researcherNumbers";
 import { applyTypedInput, convertTyped, type TypingMode } from "@/lib/romanInput";
@@ -890,7 +890,6 @@ export default function SearchPage({
           results.map((v) => {
             const expanded = expandedVerseIds.has(v.id);
             const gurmukhiPattern = letters ? phrasePattern([matchInitials(v.phrase, letters)]) : phraseTerms;
-            const source = [findAuthor(v.author)?.[lang], raagTitle(findRaag(v.raag)!, lang)].filter(Boolean);
             const match = englishPattern ? matchedTranslation(v) : undefined;
             return (
               <article key={v.id} className="verse-card accordion">
@@ -904,7 +903,7 @@ export default function SearchPage({
                   <span className="verse-toggle-text">
                     <span className="verse-meta">
                       {t.nav2.page} {n(v.page)}, {t.nav2.verse} {n(v.verse)}
-                      <span className="verse-source"> · {source.join(" · ")}</span>
+                      <span className="verse-source"> · {authorAndRaag(v, lang)}</span>
                     </span>
                     <span className="verse-phrase" lang="pa">
                       <Highlighted text={v.phrase} pattern={gurmukhiPattern} />

@@ -90,7 +90,8 @@ export default function SiteHeader() {
 
   function navLink(link: NavLink, icon?: React.ReactNode) {
     const current =
-      pathname === link.href || (link.href !== "/" && pathname.startsWith(`${link.href}/`));
+      pathname === link.href || (link.href !== "/" && pathname.startsWith(`${link.href}/`)) ||
+      (link.href === "/read" && pathname.startsWith("/shabad/"));
     return (
       <Link
         key={link.href}

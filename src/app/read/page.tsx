@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getAngLines, getResearchers } from "@/lib/search";
+import { getAng, getResearchers } from "@/lib/search";
 import { FIRST_ANG } from "@/lib/ang";
 import AngReader from "./[ang]/AngReader";
 
@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 /** Opens at the beginning, offering the way back to where the reader was. */
 export default function ReadPage() {
   return (
-    <AngReader ang={FIRST_ANG} lines={getAngLines(FIRST_ANG)} researchers={getResearchers()} opening />
+    <AngReader ang={FIRST_ANG} text={getAng(FIRST_ANG)} researchers={getResearchers()} opening />
   );
 }

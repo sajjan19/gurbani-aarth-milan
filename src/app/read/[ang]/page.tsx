@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getAngLines, getResearchers } from "@/lib/search";
+import { getAng, getResearchers } from "@/lib/search";
 import { parseAng } from "@/lib/ang";
 import AngReader from "./AngReader";
 
@@ -21,5 +21,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function AngPage({ params }: Props) {
   const ang = parseAng((await params).ang);
   if (ang === null) notFound();
-  return <AngReader key={ang} ang={ang} lines={getAngLines(ang)} researchers={getResearchers()} />;
+  return <AngReader key={ang} ang={ang} text={getAng(ang)} researchers={getResearchers()} />;
 }

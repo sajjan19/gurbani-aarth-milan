@@ -5,8 +5,8 @@ import { useId, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { parseAng } from "@/lib/ang";
 
-/** Goes straight to an Ang by number. */
-export default function AngJump() {
+/** Goes straight to an Ang by number, or to the shabad it opens with. */
+export default function AngJump({ byShabad = false }: { byShabad?: boolean }) {
   const { t } = useLanguage();
   const router = useRouter();
   // There is one above the text and one below it.
@@ -23,7 +23,7 @@ export default function AngJump() {
         setInvalid(ang === null);
         if (ang === null) return;
         setText("");
-        router.push(`/read/${ang}`);
+        router.push(byShabad ? `/shabad/at/${ang}` : `/read/${ang}`);
       }}
     >
       <label htmlFor={id} className="visually-hidden">{t.read.goTo}</label>
