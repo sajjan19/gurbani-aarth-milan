@@ -572,6 +572,8 @@ html:has(dialog[open]) {
   margin-bottom: 0.5rem;
 }
 
+/* Every row is full. Ten across: 56 letters and vowel signs plus the two
+   symbols at double width make six rows, and the numerals are the seventh. */
 .keyboard-grid {
   display: grid;
   grid-template-columns: repeat(10, 1fr);
@@ -616,8 +618,16 @@ html:has(dialog[open]) {
   padding: 0.4rem 0.75rem;
 }
 
-.keyboard-key.space {
-  flex: 1;
+.keyboard-key.symbol {
+  grid-column: span 2;
+}
+
+.keyboard-key.space.above {
+  display: none;
+}
+
+.keyboard-key.space.below {
+  width: 100%;
 }
 
 .filters-trigger {
@@ -1532,12 +1542,43 @@ html:has(dialog[open]) {
   }
 
   .keyboard-grid {
-    grid-template-columns: repeat(8, 1fr);
+    grid-template-columns: repeat(24, 1fr);
     gap: 0.25rem;
+  }
+
+  /* Ek Onkar across the top, seven rows of eight, then the danda at double
+     width with the numerals in two rows. */
+  .keyboard-key.letter {
+    grid-column: span 3;
+  }
+
+  .keyboard-key.symbol {
+    grid-column: span 8;
+  }
+
+  .keyboard-key.symbol.first {
+    grid-column: 1 / -1;
+  }
+
+  .keyboard-key.numeral {
+    grid-column: span 4;
   }
 
   .keyboard-grid.numerals {
     grid-template-columns: repeat(5, 1fr);
+  }
+
+  .keyboard-grid.numerals .keyboard-key {
+    grid-column: span 1;
+  }
+
+  .keyboard-key.space.above {
+    display: flex;
+    flex: 1;
+  }
+
+  .keyboard-key.space.below {
+    display: none;
   }
 
   .keyboard-key {

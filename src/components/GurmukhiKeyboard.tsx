@@ -10,21 +10,26 @@ const LETTERS = [
   "ਯ", "ਰ", "ਲ", "ਵ", "ੜ", "ਲ਼", "ਸ਼", "ਖ਼", "ਗ਼", "ਜ਼", "ਫ਼",
 ];
 const VOWEL_SIGNS = ["ਾ", "ਿ", "ੀ", "ੁ", "ੂ", "ੇ", "ੈ", "ੋ", "ੌ", "ਂ", "ਃ", "ੰ", "ੱ", "਼", "੍"];
-const SYMBOLS = ["॥", "ੴ"];
+const EK_ONKAR = "ੴ";
+const DANDA = "॥";
 const NUMERALS = ["੦", "੧", "੨", "੩", "੪", "੫", "੬", "੭", "੮", "੯"];
 
 // Vowel signs are combining marks with no letterform of their own, so their
 // keys show them on a dotted circle.
 const DOTTED_CIRCLE = "\u25cc";
 
-type Key = { value: string; label: string };
-const plain = (values: string[]): Key[] => values.map((value) => ({ value, label: value }));
+// `kind` sets how wide a key is, which is what makes every row come out
+// full: see .keyboard-grid in globals.css before adding or removing keys.
+type Key = { value: string; label: string; kind: "letter" | "symbol" | "symbol first" | "numeral" };
+const plain = (values: string[], kind: Key["kind"]): Key[] =>
+  values.map((value) => ({ value, label: value, kind }));
 
-const NUMERAL_KEYS = plain(NUMERALS);
+const NUMERAL_KEYS = plain(NUMERALS, "numeral");
 const ALL_KEYS: Key[] = [
-  ...plain(LETTERS),
-  ...VOWEL_SIGNS.map((value) => ({ value, label: DOTTED_CIRCLE + value })),
-  ...plain(SYMBOLS),
+  ...plain([EK_ONKAR], "symbol first"),
+  ...plain(LETTERS, "letter"),
+  ...VOWEL_SIGNS.map((value): Key => ({ value, label: DOTTED_CIRCLE + value, kind: "letter" })),
+  ...plain([DANDA], "symbol"),
   ...NUMERAL_KEYS,
 ];
 
@@ -45,6 +50,20 @@ export default function GurmukhiKeyboard({
   const { t } = useLanguage();
   const keys = numeralsOnly ? NUMERAL_KEYS : ALL_KEYS;
 
+  // Under the letters where there is room for it, as on any keyboard. On a
+  // phone that would be off the bottom of the screen, so it moves up beside
+  // Backspace; only one of the two is ever displayed.
+  const space = (position: "above" | "below") =>
+    !numeralsOnly && (
+      <button
+        type="button"
+        className={`keyboard-key special space ${position}`}
+        onClick={() => onInsert(" ")}
+      >
+        {t.keyboard.space}
+      </button>
+    );
+
   return (
     <div
       className="gurmukhi-keyboard"
@@ -53,14 +72,8 @@ export default function GurmukhiKeyboard({
       role="group"
       aria-label={t.search.toggleKeyboard}
     >
-      {/* Space sits up here with the other controls: below the letters it
-          would be off the bottom of a phone screen. */}
       <div className="keyboard-controls">
-        {!numeralsOnly && (
-          <button type="button" className="keyboard-key special space" onClick={() => onInsert(" ")}>
-            {t.keyboard.space}
-          </button>
-        )}
+        {space("above")}
         <button type="button" className="keyboard-key special" onClick={onBackspace}>
           ⌫ {t.keyboard.backspace}
         </button>
@@ -73,13 +86,14 @@ export default function GurmukhiKeyboard({
           <button
             key={key.value}
             type="button"
-            className="keyboard-key"
+            className={`keyboard-key ${key.kind}`}
             onClick={() => onInsert(key.value)}
           >
             <span className="keyboard-key-glyph">{key.label}</span>
           </button>
         ))}
       </div>
+      {space("below")}
     </div>
   );
 }
