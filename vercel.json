@@ -1,5 +1,18 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nextjs",
-  "buildCommand": "npm run import && npm run build"
+  "services": {
+    "gurbani-aarth-milan": {
+      "root": ".",
+      "framework": "nextjs",
+      "buildCommand": "npm ci --include=dev && NODE_OPTIONS=--max-old-space-size=256 npm run import && npm run build"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "type": "service",
+        "service": "gurbani-aarth-milan"
+      }
+    }
+  ]
 }
