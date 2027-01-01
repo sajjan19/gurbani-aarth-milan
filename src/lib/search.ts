@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { ftsAllWords, ftsExactPhrase, translationWords } from "./translationTerms";
 
 export type Researcher = {
   id: number;
@@ -24,7 +25,12 @@ export type VerseResult = {
   translations: VerseTranslation[];
 };
 
-const MAX_RESULTS = 50;
+export const PAGE_SIZE = 50;
+
+type VerseRow = Omit<VerseResult, "translations">;
+
+/** One screenful of results, and how many there are in all. */
+export type SearchPage = { results: VerseResult[]; total: number };
 
 export function getResearchers(): Researcher[] {
   const db = getDb();
@@ -133,109 +139,146 @@ function phraseMatchTier(phrase: string, term: string): number {
   return best;
 }
 
-// Accepts multiple candidate phrasings (e.g. a fuzzy-matched primary guess
-// plus one or two alternates) and searches for any of them at once, so an
-// ambiguous roman query like "satnam" -- which could plausibly mean either
-// of two real words -- returns verses matching either, rather than
-// committing to a single guess and possibly missing the intended one.
-export function searchByPhrase(queries: string | string[], researcherIds: number[] | null): VerseResult[] {
+// Accepts multiple candidate phrasings: a best reading of what was typed,
+// plus one or two alternates for when a roman query is ambiguous.
+//
+// Everything that genuinely matches the best reading comes first, whole-word
+// hits before longer words starting with it, in page order (1-1430) within
+// each group. The order is worked out over every match rather than one
+// screenful, so "show more" continues the list instead of reshuffling it.
+//
+// The alternates only fill out a short list. Mixing them in freely would
+// let a common but unintended reading bury what was actually typed.
+export function searchByPhrase(
+  queries: string | string[],
+  researcherIds: number[] | null,
+  offset = 0
+): SearchPage {
   const candidates = Array.isArray(queries) ? queries : [queries];
   const usable = candidates.filter((q) => q.trim().length > 0);
-  if (usable.length === 0) return [];
+  if (usable.length === 0) return { results: [], total: 0 };
 
-  const db = getDb();
-  const primary = usable[0];
-  const alternates = usable.slice(1);
+  const [primary, ...alternates] = usable;
+  const { matches, loose } = phraseMatches(primary);
 
-  // The primary reading is searched on its own and given the whole result
-  // budget first; alternates only fill what's left over. Searching them all
-  // as one OR'd query would let bm25 mix them freely, and a fuzzy alternate
-  // that happens to be rarer (so scores higher) could crowd genuine matches
-  // for what the user actually typed out of the results entirely.
-  const primaryRows = runPhraseQuery(db, [primary], MAX_RESULTS, []);
-  const remaining = MAX_RESULTS - primaryRows.length;
-  const alternateRows =
-    alternates.length > 0 && remaining > 0
-      ? runPhraseQuery(
-          db,
-          alternates,
-          remaining,
-          primaryRows.map((r) => r.id)
-        )
-      : [];
-  const rows = [...primaryRows, ...alternateRows];
+  if (matches.length < PAGE_SIZE) {
+    const seen = new Set(matches.map((r) => r.id));
+    const fillers = alternates.flatMap((term) => phraseMatches(term).matches);
+    // Lookalikes are better than nothing, but only better than nothing.
+    if (matches.length === 0 && fillers.length === 0) fillers.push(...loose);
+    for (const row of fillers) {
+      if (matches.length >= PAGE_SIZE) break;
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      matches.push(row);
+    }
+  }
 
-  // Order by how well each verse matches what was actually searched for --
-  // exact whole-word hits, then longer words starting with it, then verses
-  // that only turned up through a fuzzy alternate -- keeping page order
-  // (1-1430) within each group. The tier is computed here rather than in
-  // SQL because it needs word-boundary logic that FTS's prefix matching
-  // can't express.
-  const tiers = new Map(rows.map((r) => [r.id, phraseMatchTier(r.phrase, primary)]));
-  rows.sort((a, b) => {
-    const tierDiff = tiers.get(a.id)! - tiers.get(b.id)!;
-    if (tierDiff !== 0) return tierDiff;
-    if (a.page !== b.page) return a.page - b.page;
-    return a.verse - b.verse;
-  });
-
-  return attachTranslations(rows, researcherIds);
+  return {
+    results: attachTranslations(matches.slice(offset, offset + PAGE_SIZE), researcherIds),
+    total: matches.length,
+  };
 }
 
-// Most relevant verses (by bm25) whose phrase matches any of `terms`,
-// optionally skipping ids already claimed by an earlier, higher-priority
-// query.
-function runPhraseQuery(
-  db: ReturnType<typeof getDb>,
-  terms: string[],
-  limit: number,
-  excludeIds: number[]
-): Omit<VerseResult, "translations">[] {
-  const matchExpr = terms.map((t) => `"${escapeFtsPhrase(t)}"*`).join(" OR ");
-  const exclusion =
-    excludeIds.length > 0 ? `WHERE v.id NOT IN (${excludeIds.map(() => "?").join(",")})` : "";
-
-  return db
+// Every verse the index returns for a term, split into real matches and
+// loose ones. The index ignores some vowel signs, so it also returns verses
+// that only share the consonants; those are kept apart rather than counted.
+function phraseMatches(term: string): { matches: VerseRow[]; loose: VerseRow[] } {
+  const rows = getDb()
     .prepare(
       `
-      SELECT v.id, v.page, v.verse, v.line, v.phrase, MIN(matched.rank) as rank
-      FROM (
-        SELECT verse_id, bm25(search_fts) as rank
-        FROM search_fts
-        WHERE text MATCH ? AND source_type = 'phrase'
-        LIMIT -1
-      ) matched
-      JOIN verses v ON v.id = matched.verse_id
-      ${exclusion}
-      GROUP BY v.id
-      ORDER BY rank ASC
-      LIMIT ?
+      SELECT v.id, v.page, v.verse, v.line, v.phrase
+      FROM search_fts f
+      JOIN verses v ON v.id = f.verse_id
+      WHERE f.text MATCH ?
+      ORDER BY v.page, v.verse
       `
     )
-    .all(matchExpr, ...excludeIds, limit) as Omit<VerseResult, "translations">[];
+    .all(`"${escapeFtsPhrase(term)}"*`) as VerseRow[];
+
+  const byTier: VerseRow[][] = [[], [], []];
+  for (const row of rows) byTier[phraseMatchTier(row.phrase, term)].push(row);
+  return {
+    matches: [...byTier[EXACT_WORD_MATCH], ...byTier[PREFIX_MATCH]],
+    loose: byTier[ALTERNATE_ONLY_MATCH],
+  };
 }
 
-export function searchByPage(page: number, researcherIds: number[] | null): VerseResult[] {
+// Searches what the English researchers wrote. All the words have to appear
+// in one researcher's translation -- "love" from one and "truth" from
+// another is not a verse about both -- with verses containing them as typed,
+// side by side, listed first. Within that, best match first.
+//
+// `researcherIds` narrows it to the researchers being shown. If none of
+// those are English there is nothing to narrow to, so all seven are used.
+export function searchByTranslation(
+  query: string,
+  researcherIds: number[] | null,
+  offset = 0
+): SearchPage {
+  const words = translationWords(query);
+  if (words.length === 0) return { results: [], total: 0 };
+
+  const english = getResearchers()
+    .filter((r) => r.language === "en")
+    .map((r) => r.id);
+  const wanted = researcherIds ? english.filter((id) => researcherIds.includes(id)) : english;
+  const columns = wanted.length > 0 ? wanted : english;
+
   const db = getDb();
+  const find = db
+    .prepare("SELECT rowid FROM translations_fts WHERE translations_fts MATCH ? ORDER BY rank, rowid")
+    .pluck();
+  const inOneColumn = (expression: string) =>
+    columns.map((id) => `(r${id} : (${expression}))`).join(" OR ");
+
+  const together = words.length > 1 ? (find.all(inOneColumn(ftsExactPhrase(query))) as number[]) : [];
+  const ids = [...new Set([...together, ...(find.all(inOneColumn(ftsAllWords(words))) as number[])])];
+
+  const shown = ids.slice(offset, offset + PAGE_SIZE);
   const rows = db
+    .prepare(
+      `SELECT id, page, verse, line, phrase FROM verses WHERE id IN (${shown.map(() => "?").join(",")})`
+    )
+    .all(...shown) as VerseRow[];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+
+  return {
+    // Every translation is sent, not just the ones searched: the filter on
+    // the page decides what is displayed, and can change without a refetch.
+    results: attachTranslations(shown.map((id) => byId.get(id)!), null),
+    total: ids.length,
+  };
+}
+
+export function searchByPage(page: number, researcherIds: number[] | null): SearchPage {
+  const rows = getDb()
     .prepare("SELECT id, page, verse, line, phrase FROM verses WHERE page = ? ORDER BY verse")
-    .all(page) as Omit<VerseResult, "translations">[];
+    .all(page) as VerseRow[];
 
-  return attachTranslations(rows, researcherIds);
+  return { results: attachTranslations(rows, researcherIds), total: rows.length };
 }
 
-export function searchByInitials(initials: string, researcherIds: number[] | null): VerseResult[] {
+export function searchByInitials(
+  initials: string,
+  researcherIds: number[] | null,
+  offset = 0
+): SearchPage {
   const compact = initials.replace(/\s+/g, "");
-  if (!compact) return [];
+  if (!compact) return { results: [], total: 0 };
 
   const db = getDb();
+  const total = db
+    .prepare("SELECT COUNT(*) FROM verses WHERE phrase_initials_compact LIKE ?")
+    .pluck()
+    .get(`${compact}%`) as number;
   const rows = db
     .prepare(
-      "SELECT id, page, verse, line, phrase FROM verses WHERE phrase_initials_compact LIKE ? ORDER BY page, verse LIMIT ?"
+      "SELECT id, page, verse, line, phrase FROM verses WHERE phrase_initials_compact LIKE ? ORDER BY page, verse LIMIT ? OFFSET ?"
     )
-    .all(`${compact}%`, MAX_RESULTS) as Omit<VerseResult, "translations">[];
+    .all(`${compact}%`, PAGE_SIZE, offset) as VerseRow[];
 
-  return attachTranslations(rows, researcherIds);
+  return { results: attachTranslations(rows, researcherIds), total };
 }
 
 // The danda can differ between our phrase text and an external source's

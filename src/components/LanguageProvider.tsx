@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useSyncExternalStore } from "react";
 import { formatNumber, translations, type Lang, type Translation } from "@/lib/i18n";
 
 const STORAGE_KEY = "gam-lang";
@@ -57,11 +57,14 @@ const LanguageContext = createContext<LanguageValue | null>(null);
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const lang = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  const setLang = useCallback((next: Lang) => {
-    store(next);
-    // Screen readers and browser translation prompts key off this.
-    document.documentElement.lang = next === "pa" ? "pa" : "en";
-  }, []);
+  const setLang = useCallback((next: Lang) => store(next), []);
+
+  // Screen readers and browser translation prompts key off this. An effect
+  // rather than part of setLang, so a choice remembered from an earlier
+  // visit is applied on load too, not only when the toggle is pressed.
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   // The dictionaries are declared `as const`, which makes each branch a
   // distinct literal type; the shared shape is the English one.

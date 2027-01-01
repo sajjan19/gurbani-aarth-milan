@@ -1,3 +1,4 @@
+import { commonSpelling } from "./commonSpellings";
 import { transliteratePhonetic } from "./transliterate";
 import { getVocabulary, type VocabWord } from "./vocabulary";
 
@@ -132,6 +133,9 @@ type TokenMatch = { word: string; dist: number; runnerUp: string | null };
 function matchToken(token: string, vocabulary: VocabWord[]): TokenMatch {
   if (!LATIN_RE.test(token)) return { word: token, dist: 0, runnerUp: null };
 
+  const known = commonSpelling(token);
+  if (known) return { word: known, dist: 0, runnerUp: null };
+
   const guess = transliteratePhonetic(token);
   const ranked = rankCandidates(guess, vocabulary);
   const maxAllowed = Math.max(1, guess.length * 0.4);
@@ -195,7 +199,13 @@ export function suggestGurmukhi(rawQuery: string): SuggestResult | null {
   // "exact" per word (each half being its own valid but unrelated word is
   // what makes the split misleadingly confident here).
   const looksLikeSplitCompound =
-    tokens.length === 2 && tokens.every((t) => t.length <= 6) && collapsedMatch !== null && Number.isFinite(collapsedMatch.dist);
+    tokens.length === 2 &&
+    tokens.every((t) => t.length <= 6) &&
+    // Two words that are each a known spelling ("karta purakh") are two
+    // words, unless run together they are a known one too ("sat naam").
+    (!tokens.every((t) => commonSpelling(t)) || commonSpelling(tokens.join("")) !== null) &&
+    collapsedMatch !== null &&
+    Number.isFinite(collapsedMatch.dist);
 
   if (collapsedMatch && (collapsedMatch.dist < splitScore || looksLikeSplitCompound)) {
     primary = collapsedMatch.word;
@@ -208,7 +218,7 @@ export function suggestGurmukhi(rawQuery: string): SuggestResult | null {
   }
 
   // A close runner-up on a single-word query is a real alternate reading
-  // worth searching too (e.g. "satnam" ties between ਸੰਤਨ and ਸਤਿਨਾਮੁ).
+  // worth searching too (e.g. "gobind" is also written ਗੋਵਿੰਦ).
   if (perWord.length === 1 && perWord[0].runnerUp && perWord[0].runnerUp !== primary) {
     alternates.add(perWord[0].runnerUp);
   }

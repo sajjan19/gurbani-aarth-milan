@@ -32,9 +32,7 @@ CREATE TABLE translations (
   PRIMARY KEY (verse_id, researcher_id)
 ) WITHOUT ROWID;
 
--- Full-text index over the Gurmukhi phrase of each verse. Translations are
--- deliberately not indexed: nothing searches them, and indexing all of them
--- more than doubled the size of the database.
+-- Full-text index over the Gurmukhi phrase of each verse.
 CREATE VIRTUAL TABLE search_fts USING fts5(
   text,
   verse_id UNINDEXED,
@@ -42,3 +40,10 @@ CREATE VIRTUAL TABLE search_fts USING fts5(
   researcher_id UNINDEXED,         -- always NULL
   tokenize = 'unicode61'
 );
+
+-- translations_fts, the index behind the English translation search, is
+-- created by scripts/import.ts because its columns depend on the list of
+-- researchers: one per English researcher, named r<researcher id>, with the
+-- verse id as its rowid. It is contentless -- the text already lives in
+-- translations -- which keeps it to about 25MB. Indexing the Punjabi
+-- translations as well would put the deployed function at Vercel's limit.

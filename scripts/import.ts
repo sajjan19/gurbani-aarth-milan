@@ -75,6 +75,15 @@ function main() {
     "INSERT INTO search_fts (text, verse_id, source_type, researcher_id) VALUES (?, ?, ?, ?)"
   );
 
+  const englishResearchers = RESEARCHERS.filter((r) => r.language === "en");
+  const englishColumns = englishResearchers.map((r) => `r${researcherIds.get(r.key)}`);
+  db.exec(
+    `CREATE VIRTUAL TABLE translations_fts USING fts5(${englishColumns.join(", ")}, content = '', tokenize = 'unicode61 remove_diacritics 0')`
+  );
+  const insertTranslationsFts = db.prepare(
+    `INSERT INTO translations_fts (rowid, ${englishColumns.join(", ")}) VALUES (?, ${englishColumns.map(() => "?").join(", ")})`
+  );
+
   const files = fs
     .readdirSync(SOURCE_DIR)
     .filter((f) => f.endsWith(".xlsx"))
@@ -128,6 +137,12 @@ function main() {
           insertTranslation.run(verseId, researcherId, text);
           translationCount++;
         }
+
+        const english = englishResearchers.map((r) => {
+          const text = row[r.key];
+          return typeof text === "string" && text.trim() ? text : null;
+        });
+        if (english.some((text) => text !== null)) insertTranslationsFts.run(verseId, ...english);
       }
     }
   });
@@ -157,6 +172,7 @@ function main() {
   db.pragma("wal_checkpoint(TRUNCATE)");
   // Leave a single, compacted file: no WAL sidecar for the deploy bundle to
   // miss, and no free pages left over from the per-file commits.
+  db.exec("INSERT INTO translations_fts (translations_fts) VALUES ('optimize')");
   db.pragma("journal_mode = DELETE");
   db.exec("VACUUM");
   db.close();

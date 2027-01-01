@@ -16,7 +16,7 @@ export default function FilterFab({
   totalCount: number;
   onClick: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, n } = useLanguage();
   const visible = useScrolledDown();
   // A count is only worth showing when a filter is actually narrowing
   // things -- "15 of 15" on every screen is just noise.
@@ -27,11 +27,12 @@ export default function FilterFab({
       type="button"
       className={visible ? "filter-fab visible" : "filter-fab"}
       onClick={onClick}
+      aria-haspopup="dialog"
       aria-label={`${t.filters.trigger} ${t.filters.selectedCount(selectedCount, totalCount)}`}
       title={`${t.filters.trigger} ${t.filters.selectedCount(selectedCount, totalCount)}`}
     >
       {t.filters.researchers}
-      {filtering && <span className="filter-fab-count">{selectedCount}</span>}
+      {filtering && <span className="filter-fab-count">{n(selectedCount)}</span>}
     </button>
   );
 }

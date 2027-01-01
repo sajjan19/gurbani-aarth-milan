@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { suggestGurmukhi } from "@/lib/gurmukhiSuggest";
-import { searchByInitials, searchByPage, searchByPhrase } from "@/lib/search";
+import { searchByInitials, searchByPage, searchByPhrase, searchByTranslation } from "@/lib/search";
 import { transliterateLetters } from "@/lib/transliterate";
 
 // The Gurmukhi keyboard offers Gurmukhi numerals and the Punjabi interface
@@ -27,8 +27,10 @@ export async function GET(request: NextRequest) {
           .map((s) => parseInt(s, 10))
           .filter((n) => Number.isFinite(n));
 
+  const offset = Math.max(0, parseInt(searchParams.get("offset") ?? "", 10) || 0);
+
   if (!q) {
-    return NextResponse.json({ results: [] });
+    return NextResponse.json({ results: [], total: 0 });
   }
 
   switch (mode) {
@@ -43,12 +45,14 @@ export async function GET(request: NextRequest) {
       const suggestion = suggestGurmukhi(q);
       const candidates = suggestion ? [suggestion.primary, ...suggestion.alternates] : [q];
       return NextResponse.json({
-        results: searchByPhrase(candidates, researcherIds),
+        ...searchByPhrase(candidates, researcherIds, offset),
         interpretedQuery: suggestion?.primary ?? null,
         exact: suggestion?.exact ?? true,
         alternateQuery: suggestion?.alternates[0] ?? null,
       });
     }
+    case "translation":
+      return NextResponse.json(searchByTranslation(q, researcherIds, offset));
     case "initials": {
       // Each roman letter here is the first letter of its own word (e.g.
       // "ssa" -> ਸ ਸ ਅ), not a syllable to read phonetically, so map each
@@ -56,7 +60,7 @@ export async function GET(request: NextRequest) {
       const interpreted = /[A-Za-z]/.test(q) ? transliterateLetters(q) : null;
       const searchQuery = interpreted ?? q;
       return NextResponse.json({
-        results: searchByInitials(searchQuery, researcherIds),
+        ...searchByInitials(searchQuery, researcherIds, offset),
         interpretedQuery: interpreted !== q ? interpreted : null,
       });
     }
@@ -65,9 +69,9 @@ export async function GET(request: NextRequest) {
       if (!Number.isFinite(page) || page < 1) {
         return NextResponse.json({ error: "Page must be a positive number" }, { status: 400 });
       }
-      return NextResponse.json({ results: searchByPage(page, researcherIds) });
+      return NextResponse.json(searchByPage(page, researcherIds));
     }
     default:
-      return NextResponse.json({ error: "mode must be phrase, page, or initials" }, { status: 400 });
+      return NextResponse.json({ error: "mode must be phrase, translation, page, or initials" }, { status: 400 });
   }
 }

@@ -5,7 +5,12 @@
   --blue-dark: #123764;
   --blue-light: #e8eefa;
   --orange: #f2841e;
-  --orange-dark: #c9670f;
+  --orange-dark: #dd7310;
+  /* The orange for anything small enough to need reading. The brand orange
+     is only 2.6:1 on white, and small text needs 4.5:1; this is 5.2:1, and
+     still 4.5:1 on the pale blue used for hover. --orange-dark is for large
+     headings and icons, which need 3:1. */
+  --orange-text: #ad5406;
   --border: #d8dee6;
   --red: #b00020;
   /* Width of the About page's content column. Deliberately not a `ch`
@@ -93,6 +98,17 @@ a {
   text-decoration: none;
 }
 
+/* One focus ring everywhere, offset so it shows on the filled buttons too. */
+:focus-visible {
+  outline: 3px solid var(--orange-dark);
+  outline-offset: 2px;
+}
+
+/* A dialog's backdrop doesn't stop the page behind it from scrolling. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 .site-header {
   width: 100%;
   margin: 0 auto;
@@ -131,7 +147,7 @@ a {
 }
 
 .site-nav a:hover {
-  color: var(--orange);
+  color: var(--orange-text);
 }
 
 /* Marks the page you're on. The offset keeps the rule clear of the
@@ -197,11 +213,11 @@ a {
    treatment, so the two languages read as distinct at a glance rather than
    as one highlighted half of a plain grey control. */
 .lang-option-pa {
-  color: var(--orange);
+  color: var(--orange-text);
 }
 
 .lang-option-pa.active {
-  background: var(--orange);
+  background: var(--orange-text);
   color: #fff;
 }
 
@@ -238,7 +254,7 @@ a {
 .title-gurmukhi {
   font-size: 1.75rem;
   font-weight: 600;
-  color: var(--orange);
+  color: var(--orange-dark);
   margin-top: 0.15rem;
 }
 
@@ -252,7 +268,7 @@ a {
 .hukamnama-date {
   font-size: 1.3rem;
   font-weight: 700;
-  color: var(--orange);
+  color: var(--orange-text);
   margin-top: 0.5rem;
   text-align: center;
 }
@@ -280,7 +296,7 @@ a {
 .hukamnama-attribution {
   margin-top: 1.5rem;
   font-size: 0.85rem;
-  color: #888;
+  color: #666;
 }
 
 .hukamnama-attribution a {
@@ -296,7 +312,9 @@ a {
 }
 
 .mode-tab {
-  padding: 0.4rem 0.9rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 1rem;
+  font-family: inherit;
   white-space: nowrap;
   border: 1px solid var(--blue);
   border-radius: 999px;
@@ -330,10 +348,14 @@ a {
   transition: box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
-.search-bar:hover,
-.search-bar:focus-within {
+.search-bar:hover {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  border-color: var(--border);
+}
+
+/* The ring for the input inside, drawn around the whole bar. */
+.search-bar:has(.search-input:focus-visible) {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue), 0 2px 10px rgba(0, 0, 0, 0.1);
 }
 
 .search-input {
@@ -351,16 +373,118 @@ a {
   color: inherit;
 }
 
+.search-input::placeholder {
+  color: #666;
+  opacity: 1;
+}
+
+/* Shown on .search-bar instead. */
 .search-input:focus {
   outline: none;
 }
 
-.search-suggestion {
-  margin: 0.5rem 0 0;
-  font-size: 0.9rem;
-  color: var(--foreground);
-  opacity: 0.65;
+.search-hint {
+  margin-top: 0.75rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #555;
   text-align: center;
+  text-wrap: balance;
+}
+
+.search-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+  font-size: 0.95rem;
+  color: #555;
+}
+
+.search-example {
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.search-example:hover {
+  background: var(--blue-light);
+}
+
+.search-suggestion {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: #444;
+  text-align: center;
+}
+
+.search-suggestion .search-suggestion-alt {
+  min-height: 2.75rem;
+}
+
+.results-status {
+  margin-bottom: 0.75rem;
+  font-size: 0.95rem;
+  color: #555;
+  text-align: center;
+}
+
+.results-status:empty {
+  display: none;
+}
+
+.search-message {
+  margin: 1rem 0 1.5rem;
+  text-align: center;
+}
+
+.search-message .error {
+  margin-bottom: 0.75rem;
+}
+
+.search-advice {
+  max-width: 34rem;
+  margin: 0.4rem auto 0;
+  line-height: 1.5;
+  color: #555;
+}
+
+.show-more {
+  margin-top: 1.5rem;
+  text-align: center;
+}
+
+.pill-button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.4rem;
+  border: 1px solid var(--blue);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--blue);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pill-button:hover:not(:disabled) {
+  background: var(--blue-light);
+}
+
+.pill-button:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .search-suggestion-gurmukhi {
@@ -380,7 +504,7 @@ a {
 }
 
 .search-suggestion-alt:hover {
-  color: var(--orange-dark);
+  color: var(--orange-text);
 }
 
 .keyboard-toggle {
@@ -392,9 +516,9 @@ a {
   height: 2.25rem;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid var(--orange);
+  border: 1px solid var(--orange-dark);
   background: var(--background);
-  color: var(--orange);
+  color: var(--orange-dark);
   cursor: pointer;
   font-size: 1.2rem;
   line-height: 1;
@@ -402,9 +526,9 @@ a {
 
 .keyboard-toggle:hover,
 .keyboard-toggle.active {
-  background: var(--orange);
+  background: var(--orange-dark);
   color: #fff;
-  border-color: var(--orange);
+  border-color: var(--orange-dark);
 }
 
 .search-button {
@@ -437,7 +561,7 @@ a {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 0.75rem;
-  margin-bottom: 1rem;
+  margin: 1rem 0;
   background: var(--blue-light);
 }
 
@@ -450,13 +574,11 @@ a {
 
 .keyboard-grid {
   display: grid;
+  grid-template-columns: repeat(10, 1fr);
   gap: 0.3rem;
   margin-bottom: 0.5rem;
 }
 
-.keyboard-key-spacer {
-  visibility: hidden;
-}
 
 .keyboard-key {
   width: 100%;
@@ -475,8 +597,8 @@ a {
 }
 
 .keyboard-key:hover {
-  border-color: var(--orange);
-  color: var(--orange);
+  border-color: var(--orange-text);
+  color: var(--orange-text);
 }
 
 /* The one place that wants the dotted circle: each vowel-sign key shows
@@ -486,16 +608,16 @@ a {
   line-height: 1.2;
 }
 
-.keyboard-key.wide {
-  width: 100%;
-  padding: 0.5rem;
-}
 
 .keyboard-key.special {
   color: var(--blue);
   font-weight: 600;
   width: auto;
   padding: 0.4rem 0.75rem;
+}
+
+.keyboard-key.space {
+  flex: 1;
 }
 
 .filters-trigger {
@@ -508,6 +630,7 @@ a {
   padding: 0.75rem 1rem;
   background: var(--background);
   cursor: pointer;
+  font-family: inherit;
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--blue);
@@ -515,30 +638,42 @@ a {
 }
 
 .filters-trigger:hover {
-  color: var(--orange);
-  border-color: var(--orange);
+  color: var(--orange-text);
+  border-color: var(--orange-text);
 }
 
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  z-index: 100;
-}
 
 .modal-dialog {
-  width: 100%;
+  width: calc(100% - 2rem);
   max-width: 600px;
   max-height: 85vh;
-  overflow-y: auto;
-  background: var(--background);
+  max-height: 85dvh;
+  margin: auto;
+  border: none;
   border-radius: 10px;
-  padding: 1.25rem 1.5rem 1.5rem;
+  background: var(--background);
+  color: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+.modal-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.modal-content {
+  padding: 1rem 1.5rem 0;
+}
+
+/* Done stays in reach however far down the list you are. */
+.modal-footer {
+  position: sticky;
+  bottom: 0;
+  margin: 0.75rem -1.5rem 0;
+  padding: 0.75rem 1.5rem 1.25rem;
+  border-top: 1px solid var(--border);
+  background: var(--background);
 }
 
 .modal-header {
@@ -555,25 +690,28 @@ a {
 }
 
 .modal-close {
-  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: -0.75rem;
   border: none;
-  font-size: 1.1rem;
-  line-height: 1;
-  padding: 0.25rem;
-  color: var(--foreground);
-  opacity: 0.6;
+  border-radius: 999px;
+  background: none;
+  color: #555;
   cursor: pointer;
 }
 
 .modal-close:hover {
-  opacity: 1;
-  color: var(--orange-dark);
+  background: var(--blue-light);
+  color: var(--blue);
 }
 
 .modal-done {
   display: block;
   width: 100%;
-  margin-top: 1.25rem;
+  min-height: 2.75rem;
   padding: 0.6rem;
   border: none;
   border-radius: 8px;
@@ -595,7 +733,7 @@ a {
 
 .filter-count-zero {
   font-weight: 600;
-  color: var(--orange-dark);
+  color: var(--orange-text);
 }
 
 .filter-warning {
@@ -603,37 +741,34 @@ a {
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
   background: color-mix(in srgb, var(--orange) 12%, transparent);
-  color: var(--orange-dark);
+  color: var(--orange-text);
   font-size: 0.85rem;
 }
 
 .filter-toolbar {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-  padding-bottom: 0.6rem;
+  gap: 1.25rem;
   border-bottom: 1px solid var(--border);
 }
 
 .filter-toolbar-action {
   background: none;
   border: none;
+  min-height: 2.75rem;
   padding: 0;
+  font-family: inherit;
   color: var(--blue);
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   cursor: pointer;
 }
 
 .filter-toolbar-action:hover {
-  color: var(--orange-dark);
+  color: var(--orange-text);
   text-decoration: underline;
 }
 
-.filter-toolbar-divider {
-  color: var(--border);
-}
 
 .filter-groups {
   display: flex;
@@ -662,12 +797,15 @@ a {
 }
 
 .filter-group-actions button {
-  font-size: 0.75rem;
-  padding: 0.1rem 0.5rem;
+  min-width: 4rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
   border: 1px solid var(--blue);
-  border-radius: 4px;
+  border-radius: 8px;
   background: transparent;
   color: var(--blue);
+  font: inherit;
+  font-size: 0.9rem;
   cursor: pointer;
 }
 
@@ -679,7 +817,8 @@ a {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.9rem;
+  min-height: 2.75rem;
+  font-size: 1rem;
   padding: 0.3rem 0.4rem;
   border-radius: 6px;
   cursor: pointer;
@@ -711,6 +850,7 @@ a {
 
 .page-nav button {
   width: 8rem;
+  min-height: 2.75rem;
   padding: 0.45rem 1rem;
   border-radius: 999px;
   border: 1px solid var(--blue);
@@ -757,23 +897,33 @@ a {
   background: var(--blue-dark);
 }
 
+.results-stale {
+  opacity: 0.5;
+}
+
 .results {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
 }
 
+/* Why a verse is in the results, when it is the translation that matched. */
+.verse-match {
+  display: block;
+  margin-top: 0.5rem;
+  line-height: 1.5;
+}
+
 .verse-card {
   border: 1px solid var(--border);
-  border-left: 4px solid var(--blue);
   border-radius: 10px;
   padding: 1rem 1.25rem;
 }
 
 .verse-meta {
   display: block;
-  font-size: 0.8rem;
-  color: var(--orange);
+  font-size: 0.875rem;
+  color: var(--orange-text);
   font-weight: 600;
   margin-bottom: 0.4rem;
 }
@@ -823,8 +973,6 @@ a {
 .verse-chevron {
   flex-shrink: 0;
   color: var(--blue);
-  font-size: 1.4rem;
-  line-height: 1;
   transition: transform 0.2s ease;
 }
 
@@ -833,7 +981,59 @@ a {
 }
 
 .verse-translations {
-  padding: 0 1.25rem 1rem;
+  padding: 0.25rem 1.25rem 1rem;
+}
+
+.reading-actions {
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+/* The Hukamnama reads as one shabad. Lines are told apart by spacing, and
+   show they can be opened by the chevron and the tint on hover. */
+.reading {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 0;
+}
+
+.reading-line.open {
+  background: #f5f8fd;
+}
+
+.reading-toggle {
+  width: 100%;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 1.25rem;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reading-toggle:hover {
+  background: var(--blue-light);
+}
+
+.reading-toggle:focus-visible,
+.verse-toggle:focus-visible {
+  outline-offset: -3px;
+}
+
+.reading-phrase {
+  min-width: 0;
+  font-size: 1.4rem;
+  line-height: 1.7;
+}
+
+.reading-translations {
+  padding: 0.25rem 1.25rem 1.25rem;
 }
 
 .verse-highlight {
@@ -844,11 +1044,12 @@ a {
 }
 
 .no-translations {
-  color: #888;
+  color: #666;
   font-size: 0.9rem;
 }
 
 .translation-list {
+  line-height: 1.5;
   list-style: none;
   display: flex;
   flex-direction: column;
@@ -909,7 +1110,7 @@ a {
 .source-number {
   flex-shrink: 0;
   min-width: 2ch;
-  color: var(--orange);
+  color: var(--orange-text);
   font-weight: 700;
   text-align: right;
 }
@@ -974,7 +1175,7 @@ a {
 
 .contact-optional {
   font-weight: 400;
-  color: #888;
+  color: #666;
 }
 
 /* Thumbnails of attached screenshots, each with its own remove control. */
@@ -1072,7 +1273,6 @@ a {
   margin: 0 auto;
   padding: 1.25rem 1.5rem;
   border: 1px solid var(--border);
-  border-left: 4px solid var(--blue);
   border-radius: 10px;
 }
 
@@ -1090,7 +1290,7 @@ a {
 .contact-confirmation-recap dt {
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--orange);
+  color: var(--orange-text);
   text-transform: uppercase;
   letter-spacing: 0.03em;
   margin-top: 0.75rem;
@@ -1134,7 +1334,7 @@ a {
 }
 
 .scroll-to-top:hover {
-  background: var(--orange);
+  background: var(--orange-text);
 }
 
 /* Sits directly above the scroll-to-top button: its own height plus the
@@ -1182,7 +1382,7 @@ a {
   min-width: 1.35rem;
   padding: 0 0.35rem;
   border-radius: 999px;
-  background: var(--orange);
+  background: var(--orange-text);
   color: #fff;
   font-size: 0.75rem;
   font-weight: 700;
@@ -1283,14 +1483,11 @@ a {
   .scroll-to-top {
     right: 1rem;
     bottom: 1rem;
-    width: 2.5rem;
-    height: 2.5rem;
   }
 
   .filter-fab {
     right: 1rem;
-    bottom: calc(1rem + 2.5rem + 0.5rem);
-    height: 2.5rem;
+    bottom: calc(1rem + 2.75rem + 0.5rem);
     padding: 0 0.9rem;
     font-size: 0.85rem;
   }
@@ -1300,7 +1497,67 @@ a {
   }
 
   .search-hero {
-    padding-top: 4vh;
+    padding-top: 2vh;
+  }
+
+  .page-title {
+    margin-bottom: 1.25rem;
+  }
+
+  /* Two by two, rather than three and a leftover. */
+  .mode-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .mode-tab {
+    min-height: 2.75rem;
+  }
+
+  .keyboard-toggle,
+  .search-button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .lang-option {
+    min-height: 2.75rem;
+  }
+
+  /* Wider keys, fewer to a row: ten across left them 27px wide. */
+  .gurmukhi-keyboard {
+    margin-inline: -0.5rem;
+    padding: 0.5rem;
+  }
+
+  .keyboard-grid {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 0.25rem;
+  }
+
+  .keyboard-grid.numerals {
+    grid-template-columns: repeat(5, 1fr);
+  }
+
+  .keyboard-key {
+    min-height: 2.75rem;
+    justify-content: center;
+    font-size: 1.2rem;
+  }
+
+  .keyboard-key.special {
+    font-size: 1rem;
+  }
+
+  .reading-phrase {
+    font-size: 1.25rem;
+  }
+
+  .reading-toggle,
+  .reading-translations {
+    padding-left: 1rem;
+    padding-right: 1rem;
   }
 
   .page h1 {
@@ -1326,7 +1583,7 @@ a {
   }
 
   .verse-translations {
-    padding: 0 1rem 1rem;
+    padding: 0.25rem 1rem 1rem;
   }
 
   /* Prev / return-to-top / next stack rather than squeezing three pill
@@ -1341,11 +1598,24 @@ a {
     width: 100%;
   }
 
-  .modal-dialog {
-    padding: 1rem 1.1rem 1.25rem;
+  .modal-content {
+    padding: 0.75rem 1.1rem 0;
+  }
+
+  .modal-footer {
+    margin-inline: -1.1rem;
+    padding-inline: 1.1rem;
   }
 
   .filter-groups {
     gap: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
   }
 }
