@@ -7,6 +7,11 @@
 // without a final vowel sign where several forms are common, because the
 // search matches the start of a word: ਸਚ finds ਸਚ, ਸਚੁ, ਸਚਾ and ਸਚੇ.
 const SPELLINGS: Record<string, string[]> = {
+  ਵਾਹਿਗੁਰੂ: ["waheguru", "vaheguru", "waheguroo", "wahiguru", "vahiguru"],
+  ਸਾਵਣ: ["sawan", "savan"],
+  ਅਪਾਰ: ["apar", "apaar"],
+  ਭਾਈ: ["bhai", "bhaee"],
+  ਖਾਲਸੇ: ["khalsa", "khaalsa"],
   ਸਤਿਨਾਮੁ: ["satnam", "satnaam", "satinam", "satinaam"],
   ਸਤਿ: ["sat", "sati"],
   ਸ੍ਰੀ: ["sri", "shri"],
@@ -55,4 +60,10 @@ const BY_ROMAN = new Map(
 
 export function commonSpelling(roman: string): string | null {
   return BY_ROMAN.get(roman.toLowerCase()) ?? null;
+}
+
+/** The Gurmukhi for every listed spelling that begins this way. */
+export function commonSpellingsStarting(roman: string): string[] {
+  const typed = roman.toLowerCase();
+  return [...new Set([...BY_ROMAN].filter(([r]) => r.startsWith(typed)).map(([, gurmukhi]) => gurmukhi))];
 }

@@ -1,228 +1,214 @@
-import { commonSpelling } from "./commonSpellings";
+import { commonSpelling, commonSpellingsStarting } from "./commonSpellings";
+import { soundDistance, soundOfGurmukhi, soundOfRoman } from "./romanSound";
 import { transliteratePhonetic } from "./transliterate";
-import { getVocabulary, type VocabWord } from "./vocabulary";
+import { getVocabulary, isInText, timesFollowing } from "./vocabulary";
 
 const LATIN_RE = /[A-Za-z]/;
 
-// ੴ (Ik Onkar) is a single ligature, not a word spelled out of ordinary
-// consonants and matras -- it can't be phonetically transliterated or found
-// via the word vocabulary (which strips it out as punctuation), so common
-// roman spellings are special-cased directly to the symbol.
-const IK_ONKAR_ALIASES = new Set([
-  "ikonkar", "ekonkar", "ikongkar", "ekongkar", "ikonkaar", "ekonkaar", "ikaunkar", "ekaunkar",
-]);
+// Whole phrases that are typed as one unit, with the spaces anywhere, and
+// that the word-by-word reading below cannot arrive at: ੴ is a symbol
+// rather than a word, and the greeting is not itself a line of Gurbani.
+const KNOWN_PHRASES: { gurmukhi: string; romans: string[] }[] = [
+  {
+    gurmukhi: "ੴ",
+    romans: ["ikonkar", "ekonkar", "ikongkar", "ekongkar", "ikoankar", "ekoankar", "ikaunkar", "ekaunkar"],
+  },
+  { gurmukhi: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ", romans: ["satsriakal", "sasriakal", "satshriakal", "satsirakal", "sasrikal"] },
+];
+// Close enough to be a spelling of the phrase, not a different one.
+const KNOWN_PHRASE_LIMIT = 0.45;
 
-function matchIkOnkar(rawQuery: string): string | null {
-  const normalized = rawQuery.trim().toLowerCase().replace(/\s+/g, "");
-  return IK_ONKAR_ALIASES.has(normalized) ? "ੴ" : null;
-}
-
-// Vowel signs (matras) and other combining marks: our rule-based phonetic
-// reading gets consonants right far more reliably than it gets these right
-// (dropped inherent vowels, wrong long/short matra, missing nasalization),
-// so a mismatch here should count for much less than a mismatched consonant
-// when judging how close two spellings are.
-const MATRA_CHARS = new Set([
-  "ਾ", "ਿ", "ੀ", "ੁ", "ੂ", "ੇ", "ੈ", "ੋ", "ੌ", "ਂ", "ਃ", "ੰ", "ੱ", "਼", "੍",
-]);
-const MATRA_COST = 0.5;
-const CONSONANT_COST = 1;
-
-// A syllable-final "n"/"m" sound is often written as a full consonant by
-// our phonetic reading (roman "n" -> ਨ) when the actual text uses
-// nasalization marks instead (ਂ/ੰ) -- e.g. "mantar" reads as ਮਨਤਰ but is
-// spelled ਮੰਤਰ. These are phonetically the same sound, so substituting one
-// for the other should cost like a matra swap, not a full consonant swap.
-const NASAL_CONSONANTS = new Set(["ਨ", "ਣ", "ਮ"]);
-const NASAL_MARKS = new Set(["ਂ", "ੰ"]);
-
-// "b"/"v" (ਬ/ਵ) commonly alternate in the same word depending on spelling
-// convention (gobind/govind, etc.) -- phonetically adjacent, so treat a
-// substitution between them like a matra swap rather than a full consonant
-// swap.
-const SOFT_CONSONANT_PAIRS = new Set(["ਬਵ", "ਵਬ"]);
-
-function editCost(ch: string): number {
-  return MATRA_CHARS.has(ch) ? MATRA_COST : CONSONANT_COST;
-}
-
-function isNasalSwap(a: string, b: string): boolean {
-  return (NASAL_CONSONANTS.has(a) && NASAL_MARKS.has(b)) || (NASAL_CONSONANTS.has(b) && NASAL_MARKS.has(a));
-}
-
-function subCost(a: string, b: string): number {
-  if (a === b) return 0;
-  if (MATRA_CHARS.has(a) && MATRA_CHARS.has(b)) return MATRA_COST;
-  if (isNasalSwap(a, b)) return MATRA_COST;
-  if (SOFT_CONSONANT_PAIRS.has(a + b)) return MATRA_COST;
-  return CONSONANT_COST;
-}
-
-// Weighted Levenshtein distance (single-row DP): insert/delete/substitute
-// cost less when the character involved is a matra rather than a
-// consonant, so two spellings that differ mainly in vowel signs come out
-// closer than two that differ in consonants -- see MATRA_CHARS above.
-function editDistance(a: string, b: string): number {
-  const m = a.length;
-  const n = b.length;
-  if (m === 0) return [...b].reduce((sum, ch) => sum + editCost(ch), 0);
-  if (n === 0) return [...a].reduce((sum, ch) => sum + editCost(ch), 0);
-
-  let prev = new Array<number>(n + 1);
-  let curr = new Array<number>(n + 1);
-  prev[0] = 0;
-  for (let j = 1; j <= n; j++) prev[j] = prev[j - 1] + editCost(b[j - 1]);
-
-  for (let i = 1; i <= m; i++) {
-    curr[0] = prev[0] + editCost(a[i - 1]);
-    for (let j = 1; j <= n; j++) {
-      curr[j] = Math.min(
-        curr[j - 1] + editCost(b[j - 1]),
-        prev[j] + editCost(a[i - 1]),
-        prev[j - 1] + subCost(a[i - 1], b[j - 1])
-      );
+function knownPhrase(query: string): string | null {
+  const sound = soundOfRoman(query.replace(/\s+/g, ""));
+  for (const { gurmukhi, romans } of KNOWN_PHRASES) {
+    if (romans.some((r) => soundDistance(sound, soundOfRoman(r), KNOWN_PHRASE_LIMIT) <= KNOWN_PHRASE_LIMIT)) {
+      return gurmukhi;
     }
-    [prev, curr] = [curr, prev];
   }
-  return prev[n];
+  return null;
 }
 
-// How much a word's frequency in the text can outweigh a small edit-distance
-// disadvantage -- e.g. "baba" (guess ਬਬ) edit-distance-wise sits fractionally
-// closer to the near-nonexistent "ਬੇਬ" (used once) than to "ਬਾਬਾ" (used 56
-// times), but "ਬਾਬਾ" is overwhelmingly the more likely intent. Weighted by
-// log so a word used 100x more often can overcome roughly one matra-level
-// edit, but a rare near-exact match still beats a common, more-different
-// word -- frequency nudges close calls, it doesn't override real distance.
-const FREQUENCY_WEIGHT = 0.15;
+type SoundWord = { word: string; sound: string; commonness: number };
 
-function scoreOf(dist: number, count: number): number {
-  return dist - FREQUENCY_WEIGHT * Math.log2(count + 1);
+declare global {
+  var __gurbaniSounds: SoundWord[] | undefined;
 }
 
-type Ranked = { word: string; dist: number; score: number };
-
-// Ranks every candidate in `words` against `guess` by (weighted) edit
-// distance with a frequency nudge, restricting to words starting with the
-// same character first -- our rule-based phonetic reading of the first
-// consonant is usually reliable even when later syllables drift, and plain
-// nearest-neighbor over all 30k+ words otherwise tends to snap short
-// guesses to an unrelated word that merely happens to be a close
-// character-count match. Falls back to the full vocabulary if that subset
-// is empty. Returns candidates sorted best-first.
-function rankCandidates(guess: string, vocabulary: VocabWord[]): Ranked[] {
-  if (!guess) return [];
-  const sameStart = vocabulary.filter((w) => w.word[0] === guess[0]);
-  const pool = sameStart.length > 0 ? sameStart : vocabulary;
-
-  const ranked = pool.map((candidate) => {
-    const dist = editDistance(guess, candidate.word);
-    return { word: candidate.word, dist, score: scoreOf(dist, candidate.count) };
-  });
-  ranked.sort((a, b) => a.score - b.score);
-  return ranked;
+// Every word of the text with how it sounds: built once, like the
+// vocabulary it comes from.
+function soundWords(): SoundWord[] {
+  global.__gurbaniSounds ??= getVocabulary().map(({ word, count }) => ({
+    word,
+    sound: soundOfGurmukhi(word),
+    commonness: Math.log2(count + 1),
+  }));
+  return global.__gurbaniSounds;
 }
 
-type TokenMatch = { word: string; dist: number; runnerUp: string | null };
+// How far being a common word makes up for not sounding quite the same.
+// Enough to settle near ties, too little to turn one word into another.
+const COMMONNESS_WEIGHT = 0.06;
+// A wrong first sound is a worse sign than a wrong one later on.
+const FIRST_SOUND_PENALTY = 0.25;
 
-// Best (and, if reasonably close, second-best) real-word match for a single
-// roman token. Rejects matches that are still too different to plausibly be
-// what was meant (longer words tolerate more edits than short ones) and
-// falls back to the raw phonetic guess in that case, with dist left at
-// Infinity so callers can tell nothing in the vocabulary was close.
-function matchToken(token: string, vocabulary: VocabWord[]): TokenMatch {
-  if (!LATIN_RE.test(token)) return { word: token, dist: 0, runnerUp: null };
+type Reading = { word: string; distance: number; score: number };
 
-  const known = commonSpelling(token);
-  if (known) return { word: known, dist: 0, runnerUp: null };
+function limitFor(sound: string): number {
+  return Math.min(1.4, 0.3 + 0.16 * sound.length);
+}
 
-  const guess = transliteratePhonetic(token);
-  const ranked = rankCandidates(guess, vocabulary);
-  const maxAllowed = Math.max(1, guess.length * 0.4);
-  const best = ranked[0];
-  if (!best || best.dist > maxAllowed) return { word: guess, dist: Infinity, runnerUp: null };
+function readings(roman: string, { asPrefix = false, max = 8 } = {}): Reading[] {
+  const sound = soundOfRoman(roman);
+  if (!sound) return [];
+  const limit = limitFor(sound);
 
-  const runnerUp = ranked.find((r) => r.word !== best.word && r.dist <= maxAllowed) ?? null;
-  return { word: best.word, dist: best.dist, runnerUp: runnerUp?.word ?? null };
+  const found: Reading[] = [];
+  for (const { word, sound: wordSound, commonness } of soundWords()) {
+    // Written-but-silent sounds make the Gurmukhi side up to twice as long.
+    if (!asPrefix && (wordSound.length > sound.length * 2 + 2 || wordSound.length * 2 + 1 < sound.length)) continue;
+    const distance = soundDistance(sound, wordSound, limit, asPrefix);
+    if (distance > limit) continue;
+    const firstSound = wordSound[0] === sound[0] ? 0 : FIRST_SOUND_PENALTY * Math.min(1, distance * 2);
+    found.push({ word, distance, score: distance + firstSound - COMMONNESS_WEIGHT * commonness });
+  }
+  found.sort((a, b) => a.score - b.score);
+
+  const known = commonSpelling(roman);
+  if (known) {
+    const best = found[0]?.score ?? 0;
+    return [
+      { word: known, distance: 0, score: best - 0.5 },
+      ...found.filter((r) => r.word !== known).slice(0, max - 1),
+    ];
+  }
+  return found.slice(0, max);
+}
+
+// Words that really do stand next to each other somewhere in the text are
+// far likelier to be what was meant than two that never do.
+const ADJACENT_BONUS = 0.45;
+// Reading two typed words as one ("sat naam" as ਸਤਿਨਾਮੁ) has to earn it.
+const JOIN_COST = 0.35;
+// ...unless run together it is a spelling everyone knows, like "wahe guru".
+const KNOWN_JOIN_COST = -0.8;
+// Three or more words that make up an actual line are better still.
+const LINE_BONUS = 0.7;
+
+type Path = { words: string[]; score: number; distance: number };
+
+/** The likeliest readings of a whole query, best first. */
+export function readPhrase(tokens: string[]): Path[] {
+  const KEEP = 40;
+  // paths[i] covers the first i typed words.
+  const paths: Path[][] = [[{ words: [], score: 0, distance: 0 }]];
+
+  for (let end = 1; end <= tokens.length; end++) {
+    const reached: Path[] = [];
+    for (const start of end > 1 ? [end - 1, end - 2] : [0]) {
+      const typed = tokens.slice(start, end);
+      const joined = typed.length > 1;
+      const joinCost = commonSpelling(typed.join("")) ? KNOWN_JOIN_COST : JOIN_COST;
+      if (joined && !typed.every((t) => LATIN_RE.test(t))) continue;
+
+      let options: Reading[];
+      if (!LATIN_RE.test(typed[0])) {
+        options = [{ word: typed[0], distance: 0, score: 0 }];
+      } else {
+        options = readings(typed.join(""), { max: joined ? 4 : 12 });
+        // Nothing in the text sounds like it: spell it out as it was typed.
+        if (options.length === 0 && !joined) {
+          options = [{ word: transliteratePhonetic(typed[0]), distance: Infinity, score: 2.5 }];
+        }
+      }
+
+      for (const path of paths[start]) {
+        const before = path.words[path.words.length - 1];
+        for (const option of options) {
+          const adjacent = before !== undefined && timesFollowing(before, option.word) > 0;
+          reached.push({
+            words: [...path.words, option.word],
+            distance: path.distance + option.distance,
+            // A join covers two typed words with one, so it forgoes one
+            // word's share of the commonness and adjacency credit.
+            score: path.score + option.score + (joined ? joinCost - ADJACENT_BONUS : 0) - (adjacent ? ADJACENT_BONUS : 0),
+          });
+        }
+      }
+    }
+    reached.sort((a, b) => a.score - b.score);
+    paths[end] = reached.slice(0, KEEP);
+  }
+  const complete = paths[tokens.length];
+  if (tokens.length < 3) return complete;
+  return complete
+    .map((path) => (isInText(path.words) ? { ...path, score: path.score - LINE_BONUS } : path))
+    .sort((a, b) => a.score - b.score);
 }
 
 export type SuggestResult = {
   // Best overall interpretation -- what gets searched and shown as
   // "Showing results for".
   primary: string;
-  // True only if every word in `primary` is an exact vocabulary match (or
-  // wasn't a roman word to begin with) -- drives "Did you mean" vs a plain
-  // confident "Showing results for" in the UI.
+  // False when another reading was nearly as likely, which is when the
+  // results page offers it as "Did you mean".
   exact: boolean;
-  // Other plausible whole-phrase readings worth searching alongside
-  // `primary` (e.g. a close second-best word, or the alternate of
-  // collapsing/splitting on spaces) -- deliberately kept short.
+  // Other plausible readings of the whole query, best first. Kept short.
   alternates: string[];
 };
 
-// Guesses the Gurmukhi phrase a roman-typed query means, snapping each word
-// to the closest real word actually used in the Guru Granth Sahib text
-// (per the researcher spreadsheets) rather than trusting the phonetic guess
-// verbatim -- so "satnaam" finds "ਸਤਿਨਾਮੁ" (how it's actually spelled)
-// instead of the literal "ਸਤਨਾਮ" a naive letter-by-letter reading would
-// produce. Returns null if the query has no roman letters.
+// Another reading is worth offering only if it is about as good a match...
+const ALTERNATE_MARGIN = 0.4;
+
+// ...and would find something else: the search matches the start of each
+// word, and ਨਾਮੁ, ਨਾਮਿ and ਨਾਮ are one word to someone typing "naam".
+export function sameToReader(a: string, b: string): boolean {
+  const bare = (s: string) => s.replace(/[ਿੁ](?=\s|$)/g, "");
+  return bare(a) === bare(b);
+}
+
+/**
+ * The Gurmukhi a roman-typed query means, read as words actually used in the
+ * Guru Granth Sahib -- so "satnam" finds ਸਤਿਨਾਮੁ, as it is spelled, rather than
+ * the literal ਸਤਨਾਮ. Null if there are no roman letters in it.
+ */
 export function suggestGurmukhi(rawQuery: string): SuggestResult | null {
   if (!LATIN_RE.test(rawQuery)) return null;
-
-  const ikOnkar = matchIkOnkar(rawQuery);
-  if (ikOnkar) return { primary: ikOnkar, exact: true, alternates: [] };
-
-  const vocabulary = getVocabulary();
   const trimmed = rawQuery.trim();
-  const tokens = trimmed.split(/\s+/);
 
-  const perWord = tokens.map((token) => matchToken(token, vocabulary));
-  const splitPrimary = perWord.map((m) => m.word).join(" ");
-  const splitScore = perWord.reduce((sum, m) => sum + (Number.isFinite(m.dist) ? m.dist : m.word.length), 0);
-  const splitExact = perWord.every((m) => m.dist === 0);
+  const phrase = knownPhrase(trimmed);
+  if (phrase) return { primary: phrase, exact: true, alternates: [] };
 
-  // Multi-word input is often one compound word in the real text (e.g.
-  // "wahe guru" / "sat naam" -> ਵਾਹਿਗੁਰੂ / ਸਤਿਨਾਮੁ are written with no
-  // space), so also try reading the whole query as a single token and use
-  // whichever reading is the stronger match.
-  const collapsedToken = tokens.length > 1 ? tokens.join("") : null;
-  const collapsedMatch = collapsedToken ? matchToken(collapsedToken, vocabulary) : null;
-
-  let primary: string;
-  let exact: boolean;
-  const alternates = new Set<string>();
-
-  // Two short roman words typed adjacently (e.g. "wahe guru", "sat naam")
-  // are overwhelmingly meant as one compound devotional term rather than
-  // two genuinely separate words -- prefer the collapsed reading whenever
-  // it's an accepted match at all, even if the split reading happens to be
-  // "exact" per word (each half being its own valid but unrelated word is
-  // what makes the split misleadingly confident here).
-  const looksLikeSplitCompound =
-    tokens.length === 2 &&
-    tokens.every((t) => t.length <= 6) &&
-    // Two words that are each a known spelling ("karta purakh") are two
-    // words, unless run together they are a known one too ("sat naam").
-    (!tokens.every((t) => commonSpelling(t)) || commonSpelling(tokens.join("")) !== null) &&
-    collapsedMatch !== null &&
-    Number.isFinite(collapsedMatch.dist);
-
-  if (collapsedMatch && (collapsedMatch.dist < splitScore || looksLikeSplitCompound)) {
-    primary = collapsedMatch.word;
-    exact = collapsedMatch.dist === 0;
-    if (splitPrimary !== primary) alternates.add(splitPrimary);
-  } else {
-    primary = splitPrimary;
-    exact = splitExact;
-    if (collapsedMatch && collapsedMatch.word !== primary) alternates.add(collapsedMatch.word);
+  const [best, ...others] = readPhrase(trimmed.split(/\s+/));
+  const primary = best.words.join(" ");
+  const alternates: string[] = [];
+  for (const other of others) {
+    if (other.score > best.score + ALTERNATE_MARGIN || alternates.length === 2) break;
+    const reading = other.words.join(" ");
+    if (![primary, ...alternates].some((r) => sameToReader(r, reading))) alternates.push(reading);
   }
+  return { primary, exact: alternates.length === 0, alternates };
+}
 
-  // A close runner-up on a single-word query is a real alternate reading
-  // worth searching too (e.g. "gobind" is also written ਗੋਵਿੰਦ).
-  if (perWord.length === 1 && perWord[0].runnerUp && perWord[0].runnerUp !== primary) {
-    alternates.add(perWord[0].runnerUp);
+/** Words of the text that a half-typed word could become, likeliest first. */
+export function completions(typed: string, max: number): { word: string; score: number }[] {
+  if (!LATIN_RE.test(typed)) {
+    return getVocabulary()
+      .filter(({ word }) => word.startsWith(typed))
+      .map(({ word, count }) => ({ word, score: -COMMONNESS_WEIGHT * Math.log2(count + 1) }))
+      .sort((a, b) => a.score - b.score)
+      .slice(0, max);
   }
-
-  if (primary === trimmed && alternates.size === 0) return null;
-  return { primary, exact, alternates: [...alternates].slice(0, 2) };
+  const scores = new Map<string, number>();
+  const consider = (word: string, score: number) => {
+    if (score < (scores.get(word) ?? Infinity)) scores.set(word, score);
+  };
+  // A word that already fits as it stands outranks one still to finish.
+  for (const r of readings(typed, { max })) consider(r.word, r.score - 0.1);
+  for (const r of readings(typed, { asPrefix: true, max })) consider(r.word, r.score);
+  // "wahe" is on its way to "waheguru" whatever else it resembles.
+  if (typed.length >= 3) {
+    const best = Math.min(0, ...scores.values());
+    for (const word of commonSpellingsStarting(typed)) consider(word, best + 0.01);
+  }
+  return [...scores].map(([word, score]) => ({ word, score })).sort((a, b) => a.score - b.score).slice(0, max);
 }

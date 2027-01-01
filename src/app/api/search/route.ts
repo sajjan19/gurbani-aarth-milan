@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { joinStandingVowels } from "@/lib/standingVowels";
 import { suggestGurmukhi } from "@/lib/gurmukhiSuggest";
+import { respellEnglish, suggestPhrases } from "@/lib/suggestions";
 import { searchByInitials, searchByPage, searchByPhrase, searchByTranslation } from "@/lib/search";
 import { transliterateLetters } from "@/lib/transliterate";
 
@@ -15,7 +17,7 @@ function foldGurmukhiDigits(text: string): string {
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const mode = searchParams.get("mode");
-  const q = searchParams.get("q")?.trim() ?? "";
+  const q = joinStandingVowels(searchParams.get("q")?.trim() ?? "");
   // Distinguish "param not sent" (null = no filter, show every researcher)
   // from "param sent but empty" (= filter to zero researchers).
   const researchersParam = searchParams.get("researchers");
@@ -44,15 +46,44 @@ export async function GET(request: NextRequest) {
       // the user actually meant even if it wasn't the top guess.
       const suggestion = suggestGurmukhi(q);
       const candidates = suggestion ? [suggestion.primary, ...suggestion.alternates] : [q];
+      let found = searchByPhrase(candidates, researcherIds, offset);
+      // Words that never appear together, such as the greeting Sat Sri
+      // Akal, still have something to show: the verses with the rarest of
+      // them, which is the one that says most. `searchedFor` lets the page
+      // admit that this is what it did.
+      let searchedFor: string | null = null;
+      const words = candidates[0].split(/\s+/);
+      if (found.total === 0 && words.length > 1) {
+        for (const word of words) {
+          const alone = searchByPhrase(word, researcherIds, offset);
+          if (alone.total > 0 && (searchedFor === null || alone.total < found.total)) {
+            found = alone;
+            searchedFor = word;
+          }
+        }
+      }
       return NextResponse.json({
-        ...searchByPhrase(candidates, researcherIds, offset),
+        ...found,
+        searchedFor,
+        didYouMean: found.total > 0 ? [] : suggestPhrases(q).slice(0, 3),
         interpretedQuery: suggestion?.primary ?? null,
         exact: suggestion?.exact ?? true,
         alternateQuery: suggestion?.alternates[0] ?? null,
       });
     }
-    case "translation":
-      return NextResponse.json(searchByTranslation(q, researcherIds, offset));
+    case "translation": {
+      const found = searchByTranslation(q, researcherIds, offset);
+      // Nothing found is usually a slip in the spelling. Only corrections
+      // that do find something are worth offering.
+      const didYouMean =
+        found.total > 0
+          ? []
+          : respellEnglish(q)
+              .slice(0, 6)
+              .filter((other) => searchByTranslation(other, researcherIds).total > 0)
+              .slice(0, 3);
+      return NextResponse.json({ ...found, didYouMean });
+    }
     case "initials": {
       // Each roman letter here is the first letter of its own word (e.g.
       // "ssa" -> ਸ ਸ ਅ), not a syllable to read phonetically, so map each

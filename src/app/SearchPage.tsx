@@ -7,10 +7,19 @@ import { ChevronIcon } from "@/components/icons";
 import { useLanguage } from "@/components/LanguageProvider";
 import ResearcherFilter from "@/components/ResearcherFilter";
 import TranslationList, { Highlighted } from "@/components/TranslationList";
+import SearchOptions, { optionId, OPTIONS_ID, type SearchOption } from "@/components/SearchOptions";
 import { useResearcherSelection } from "@/components/useResearcherSelection";
+import {
+  forgetAllSearches,
+  forgetSearch,
+  rememberSearch,
+  useSearchHistory,
+} from "@/components/useSearchHistory";
+import { useSuggestions } from "@/components/useSuggestions";
 import { numberResearchers } from "@/lib/researcherNumbers";
 import { applyTypedInput, convertTyped, type TypingMode } from "@/lib/romanInput";
 import type { Researcher, VerseResult } from "@/lib/search";
+import { joinStandingVowels } from "@/lib/standingVowels";
 import { matchesAllWords, translationPattern, translationWords } from "@/lib/translationTerms";
 
 function KeyboardIcon() {
@@ -112,6 +121,11 @@ function foldGurmukhiDigits(text: string): string {
   return text.replace(/[\u0a66-\u0a6f]/g, (d) => String(d.charCodeAt(0) - 0x0a66));
 }
 
+// How many past searches to list at once.
+const MAX_RECENT = 6;
+// And how many to show on the page itself, before the box is touched.
+const MAX_RECENT_ON_PAGE = 4;
+
 // The Guru Granth Sahib has 1430 pages (Angs).
 const MAX_PAGE = 1430;
 
@@ -142,6 +156,8 @@ type SearchResponse = {
   interpretedQuery?: string | null;
   exact?: boolean;
   alternateQuery?: string | null;
+  searchedFor?: string | null;
+  didYouMean?: string[];
 };
 
 // What the last finished request came back with, and which request that was.
@@ -212,9 +228,19 @@ export default function SearchPage({
   // two verses' translations side by side is the point of the tool.
   const [expandedVerseIds, setExpandedVerseIds] = useState<Set<number>>(new Set());
 
+  // The list under the box opens when the reader goes to use the box, and
+  // not merely because it has focus: it would cover the hint on arrival.
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [activeOption, setActiveOption] = useState(-1);
+  const history = useSearchHistory();
+
+  const searchFormRef = useRef<HTMLFormElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const keyboardPanelRef = useRef<HTMLDivElement>(null);
-  const keyboardToggleRef = useRef<HTMLButtonElement>(null);
+  // The search the reader last asked for themselves, as opposed to one that
+  // came from a link, Back, or paging through Angs. Only these are kept in
+  // the history, and only once they turn out to have found something.
+  const askedFor = useRef<string | null>(null);
   const scrollUpWhenLoaded = useRef(false);
 
   // Typing produces Gurmukhi only once the reader has asked for Punjabi --
@@ -267,9 +293,12 @@ export default function SearchPage({
     if (!wantsResults) return;
     const controller = new AbortController();
     fetchSearch(urlMode, urlQuery, searchedResearchers, 0, controller.signal)
-      .then((data) =>
-        setOutcome({ key: requestKey, failed: false, mode: urlMode, query: urlQuery, data })
-      )
+      .then((data) => {
+        setOutcome({ key: requestKey, failed: false, mode: urlMode, query: urlQuery, data });
+        if (data.total > 0 && askedFor.current === JSON.stringify([urlMode, urlQuery])) {
+          rememberSearch({ mode: urlMode, q: urlQuery });
+        }
+      })
       .catch(() => {
         if (!controller.signal.aborted) setOutcome({ key: requestKey, failed: true });
       });
@@ -285,23 +314,22 @@ export default function SearchPage({
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [outcome, requestKey]);
 
-  // Clicking anywhere outside the virtual keyboard closes it -- the panel
-  // itself and its own toggle button are the only exceptions (otherwise
-  // clicking the toggle to close it would immediately reopen it, since
-  // this fires on mousedown, before the toggle's own click handler runs).
-  // The search box is left out too, so the cursor can be moved mid-word.
+  // Clicking elsewhere closes the virtual keyboard and the list under the
+  // box. The search bar is not "elsewhere": the cursor can be moved
+  // mid-word, and the keyboard's own button would otherwise close it here,
+  // on mousedown, only to reopen it on click.
   useEffect(() => {
-    if (!showKeyboard) return;
+    if (!showKeyboard && !optionsOpen) return;
     function handlePointerDown(e: MouseEvent) {
       const target = e.target as Node;
       if (keyboardPanelRef.current?.contains(target)) return;
-      if (keyboardToggleRef.current?.contains(target)) return;
-      if (searchInputRef.current?.contains(target)) return;
+      if (searchFormRef.current?.contains(target)) return;
       setShowKeyboard(false);
+      setOptionsOpen(false);
     }
     document.addEventListener("mousedown", handlePointerDown);
     return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, [showKeyboard]);
+  }, [showKeyboard, optionsOpen]);
 
   function goTo(nextMode: Mode, nextQuery: string) {
     const q = nextQuery.trim();
@@ -312,19 +340,82 @@ export default function SearchPage({
       return;
     }
     const params = new URLSearchParams();
-    if (q && nextMode !== "phrase") params.set("mode", nextMode);
+    if (nextMode !== "phrase") params.set("mode", nextMode);
     if (q) params.set("q", q);
     const search = params.toString();
-    window.history.pushState(null, "", search ? `/?${search}` : "/");
+    const address = search ? `/?${search}` : "/";
+    // Back should return to earlier searches, not step through empty tabs.
+    if (q || urlQuery) window.history.pushState(null, "", address);
+    else window.history.replaceState(null, "", address);
+  }
+
+  /** Runs a search the reader asked for, as opposed to paging or Back. */
+  function search(nextMode: Mode, nextQuery: string) {
+    const q = nextQuery.trim();
+    askedFor.current = JSON.stringify([nextMode, q]);
+    setShowKeyboard(false);
+    setOptionsOpen(false);
+    setActiveOption(-1);
+    // Puts a phone's own keyboard away, which would otherwise cover the
+    // results it just produced.
+    if (window.matchMedia("(pointer: coarse)").matches) searchInputRef.current?.blur();
+    goTo(nextMode, q);
+  }
+
+  // Each tab expects something different in the box, so choosing one starts
+  // afresh: the text goes, and so do the results it belonged to. Choosing
+  // the tab already open does the same, as a quick way to start over.
+  function switchMode(nextMode: Mode) {
+    setMode(nextMode);
+    setQuery("");
+    setRomanSource("");
+    setShowKeyboard(false);
+    setOptionsOpen(false);
+    setActiveOption(-1);
+    goTo(nextMode, "");
+    // Not on a phone, where this would throw its keyboard up unasked.
+    if (window.matchMedia("(pointer: fine)").matches) searchInputRef.current?.focus();
   }
 
   function runSearch(e: React.FormEvent) {
     e.preventDefault();
-    setShowKeyboard(false);
-    // Puts a phone's own keyboard away, which would otherwise cover the
-    // results it just produced.
-    if (window.matchMedia("(pointer: coarse)").matches) searchInputRef.current?.blur();
-    goTo(mode, typingGurmukhi ? romanSource : query);
+    search(mode, typingGurmukhi ? romanSource : query);
+  }
+
+  function chooseOption({ mode: chosenMode, q }: { mode: string; q: string }) {
+    const nextMode = parseMode(chosenMode);
+    setMode(nextMode);
+    // Put in the box here as well as by the address, which doesn't change
+    // when the choice is the search already showing.
+    setRomanSource(q);
+    setQuery(
+      lang === "pa" && (nextMode === "phrase" || nextMode === "initials") ? convertTyped(q, nextMode) : q
+    );
+    search(nextMode, q);
+  }
+
+  function handleOptionKeys(e: React.KeyboardEvent) {
+    // Enter and the arrows belong to an input method while it is composing.
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!optionsOpen) {
+        setOptionsOpen(true);
+        return;
+      }
+      if (options.length === 0) return;
+      e.preventDefault();
+      // One step past either end is the box itself, with nothing chosen.
+      const places = options.length + 1;
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      setActiveOption(((activeOption + 1 + step + places) % places) - 1);
+    } else if (e.key === "Enter" && showOptions && options[activeOption]) {
+      e.preventDefault();
+      chooseOption(options[activeOption]);
+    } else if (e.key === "Escape" && showOptions) {
+      e.preventDefault();
+      setOptionsOpen(false);
+      setActiveOption(-1);
+    }
   }
 
   async function showMore() {
@@ -361,6 +452,8 @@ export default function SearchPage({
   // previous search's results up until the next submit.
   function setQueryAndSync(next: string) {
     setQuery(next);
+    setOptionsOpen(true);
+    setActiveOption(-1);
     if (!next.trim() && urlQuery) goTo(mode, "");
   }
 
@@ -396,12 +489,26 @@ export default function SearchPage({
     }
   }
 
+  function toggleKeyboard() {
+    setShowKeyboard(!showKeyboard);
+    if (showKeyboard) return;
+    // After the panel is there, so the page is tall enough to scroll and a
+    // phone knows not to raise its own keyboard.
+    requestAnimationFrame(() => {
+      searchInputRef.current?.focus({ preventScroll: true });
+      if (window.matchMedia("(max-width: 640px)").matches) {
+        searchFormRef.current?.scrollIntoView({ block: "start" });
+      }
+    });
+  }
+
   function insertAtCursor(char: string) {
     const input = searchInputRef.current;
     const start = input?.selectionStart ?? query.length;
     const end = input?.selectionEnd ?? query.length;
-    const cursor = start + char.length;
-    const next = query.slice(0, start) + char + query.slice(end);
+    const before = joinStandingVowels(query.slice(0, start) + char);
+    const cursor = before.length;
+    const next = before + query.slice(end);
     setQueryDirect(next);
     requestAnimationFrame(() => {
       input?.focus();
@@ -428,14 +535,47 @@ export default function SearchPage({
   const current = MODES.find((m) => m.mode === mode)!;
   const numbers = numberResearchers(researchers);
 
+  // What was typed, in the letters it was typed in: the server makes more of
+  // "nanak" than of the ਨਨਕ it reads as letter by letter.
+  const typed = (typingGurmukhi ? romanSource : query).trim();
+  const completions = useSuggestions(
+    mode,
+    optionsOpen && (mode === "phrase" || mode === "translation") ? typed : null
+  );
+  const tabName = (m: string) => t.search[MODES.find((x) => x.mode === parseMode(m))!.label];
+  // With nothing typed, everything searched lately, whichever tab it was in.
+  // While typing, only what fits, leaving room for the suggestions.
+  const pastShown = typed
+    ? history
+        .filter(
+          (h) =>
+            h.mode === mode &&
+            h.q.toLowerCase().startsWith(typed.toLowerCase()) &&
+            h.q.toLowerCase() !== typed.toLowerCase()
+        )
+        .slice(0, 2)
+    : history.slice(0, MAX_RECENT);
+  const options: SearchOption[] = [
+    ...pastShown.map((h) => ({ ...h, past: true, tab: h.mode === mode ? undefined : tabName(h.mode) })),
+    ...completions
+      .filter((q) => !pastShown.some((h) => h.q === q) && q !== typed)
+      .slice(0, MAX_RECENT - pastShown.length)
+      .map((q) => ({ mode, q, past: false })),
+  ];
+  // The keyboard leaves no room for a list, so there it is a single row,
+  // whose space is kept while empty so the keys never move under a finger.
+  const optionsInline = showKeyboard && mode === "phrase";
+  const showOptions = optionsOpen && options.length > 0 && (!showKeyboard || optionsInline);
+
   const suggestion = shown?.data.interpretedQuery ?? null;
+  const searchedFor = shown?.data.searchedFor ?? null;
   const alternate = shown?.data.exact === false ? shown.data.alternateQuery : null;
   // A word in roman letters may have been meant as English all along.
   const maybeEnglish = shown?.mode === "phrase" && /[a-z]/i.test(shown.query);
 
   const gurmukhiPattern =
     shown?.mode === "phrase"
-      ? phrasePattern([suggestion ?? shown.query, shown.data.alternateQuery])
+      ? phrasePattern([searchedFor ?? suggestion ?? shown.query, shown.data.alternateQuery])
       : null;
   const englishWords = shown?.mode === "translation" ? translationWords(shown.query) : [];
   const englishPattern = translationPattern(englishWords);
@@ -477,28 +617,27 @@ export default function SearchPage({
               type="button"
               className={m.mode === mode ? "mode-tab active" : "mode-tab"}
               aria-pressed={m.mode === mode}
-              // Each mode reads typed letters differently, so the text
-              // already in the box keeps its current reading and becomes
-              // its own source rather than being re-read under the new
-              // mode and changing under the reader.
-              onClick={() => {
-                setMode(m.mode);
-                setRomanSource(query);
-                setShowKeyboard(false);
-              }}
+              onClick={() => switchMode(m.mode)}
             >
               {t.search[m.label]}
             </button>
           ))}
         </div>
 
-        <form className="search-form" role="search" onSubmit={runSearch}>
+        <form ref={searchFormRef} className="search-form" role="search" onSubmit={runSearch}>
           <div className="search-bar">
             <input
               ref={searchInputRef}
               type="text"
               value={query}
               onChange={(e) => handleSearchInput(e.target.value)}
+              onClick={() => setOptionsOpen(true)}
+              onKeyDown={handleOptionKeys}
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={showOptions}
+              aria-controls={OPTIONS_ID}
+              aria-activedescendant={showOptions && activeOption >= 0 ? optionId(activeOption) : undefined}
               placeholder={t.search[current.placeholder]}
               aria-label={t.search[current.label]}
               aria-describedby="search-hint"
@@ -520,10 +659,9 @@ export default function SearchPage({
             />
             {mode !== "translation" && (
               <button
-                ref={keyboardToggleRef}
                 type="button"
                 className={showKeyboard ? "keyboard-toggle active" : "keyboard-toggle"}
-                onClick={() => setShowKeyboard((v) => !v)}
+                onClick={toggleKeyboard}
                 aria-label={t.search.toggleKeyboard}
                 aria-expanded={showKeyboard}
                 aria-controls="gurmukhi-keyboard"
@@ -541,11 +679,40 @@ export default function SearchPage({
               <SearchIcon />
             </button>
           </div>
+          {showOptions ? (
+            <SearchOptions
+              options={options}
+              active={activeOption}
+              inline={optionsInline}
+              onChoose={chooseOption}
+              onForget={forgetSearch}
+              onClear={typed ? null : forgetAllSearches}
+            />
+          ) : (
+            optionsInline && <div className="search-options inline" aria-hidden="true" />
+          )}
         </form>
 
         <p className="search-hint" id="search-hint">
           {t.search[current.hint]}
         </p>
+        {!urlQuery && !showKeyboard && history.length > 0 && (
+          <p className="search-examples">
+            {t.search.recentSearches}
+            {history.slice(0, MAX_RECENT_ON_PAGE).map((h) => (
+              <button
+                key={`${h.mode} ${h.q}`}
+                type="button"
+                className="search-example"
+                lang={/[a-z]/i.test(h.q) ? "en" : "pa"}
+                title={tabName(h.mode)}
+                onClick={() => chooseOption(h)}
+              >
+                {h.mode === "page" ? t.search.angNumber(h.q) : h.q}
+              </button>
+            ))}
+          </p>
+        )}
         {!urlQuery && !showKeyboard && (
           <p className="search-examples">
             {t.search.tryExample}
@@ -555,7 +722,7 @@ export default function SearchPage({
                 type="button"
                 className="search-example"
                 lang={/[a-z]/i.test(example) ? "en" : "pa"}
-                onClick={() => goTo(mode, example)}
+                onClick={() => search(mode, example)}
               >
                 {mode === "page" ? n(example) : example}
               </button>
@@ -571,6 +738,7 @@ export default function SearchPage({
           onInsert={insertAtCursor}
           onBackspace={backspaceAtCursor}
           onClear={() => setQueryDirect("")}
+          onSearch={() => searchFormRef.current?.requestSubmit()}
         />
       )}
 
@@ -581,13 +749,14 @@ export default function SearchPage({
         floating={results.length > 0}
       />
 
-      {shown && !loading && (suggestion || maybeEnglish) && (
+      {shown && !loading && (suggestion || searchedFor || maybeEnglish) && (
         <div className="search-suggestion">
-          {suggestion && (
+          {searchedFor && <p>{t.search.notTogether(suggestion ?? shown.query)}</p>}
+          {(searchedFor ?? suggestion) && results.length > 0 && (
             <p>
               {t.search.showingResultsFor}{" "}
               <span className="search-suggestion-gurmukhi" lang="pa">
-                {suggestion}
+                {searchedFor ?? suggestion}
               </span>
               {alternate && (
                 <>
@@ -596,7 +765,7 @@ export default function SearchPage({
                     type="button"
                     className="search-suggestion-alt"
                     lang="pa"
-                    onClick={() => goTo("phrase", alternate)}
+                    onClick={() => search("phrase", alternate)}
                   >
                     {alternate}
                   </button>
@@ -609,7 +778,7 @@ export default function SearchPage({
             <button
               type="button"
               className="search-suggestion-alt"
-              onClick={() => goTo("translation", shown.query)}
+              onClick={() => search("translation", shown.query)}
             >
               {t.search.searchTranslations(shown.query)}
             </button>
@@ -663,6 +832,22 @@ export default function SearchPage({
       {shown && !loading && results.length === 0 && (
         <div className="search-message" role="status">
           <p>{t.search.noMatches}</p>
+          {!!shown.data.didYouMean?.length && (
+            <p className="search-examples">
+              {t.search.didYouMean}
+              {shown.data.didYouMean.map((other) => (
+                <button
+                  key={other}
+                  type="button"
+                  className="search-example"
+                  lang={/[a-z]/i.test(other) ? "en" : "pa"}
+                  onClick={() => search(shown.mode, other)}
+                >
+                  {other}
+                </button>
+              ))}
+            </p>
+          )}
           {noMatchesAdvice && <p className="search-advice">{noMatchesAdvice}</p>}
         </div>
       )}

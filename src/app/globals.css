@@ -331,9 +331,128 @@ html:has(dialog[open]) {
 }
 
 .search-form {
+  position: relative;
   width: 100%;
+  scroll-margin-top: 0.75rem;
+}
+
+/* Past searches and suggestions, laid over what is below the box. */
+.search-options {
+  position: absolute;
+  z-index: 95;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  right: 0;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--background);
+  box-shadow: 0 8px 24px rgba(18, 55, 100, 0.16);
+}
+
+.search-options ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-options-head {
   display: flex;
-  justify-content: center;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 0.75rem;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.search-options-head button {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--blue);
+  cursor: pointer;
+}
+
+.search-option {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+}
+
+.search-option.active,
+.search-option:hover,
+.search-options-head button:hover {
+  background: var(--blue-light);
+}
+
+.search-option-text {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0.75rem;
+  cursor: pointer;
+}
+
+.search-option-text span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.search-option-text small {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: #666;
+}
+
+.search-option svg {
+  flex: none;
+  color: #666;
+}
+
+.search-option-forget {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+
+.search-option-forget:hover svg {
+  color: var(--foreground);
+}
+
+/* One row above the on-screen keyboard. */
+.search-options.inline {
+  position: static;
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.search-options.inline ul {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.search-options.inline .search-option {
+  flex: none;
+  border: 1px solid var(--border);
 }
 
 .search-bar {
@@ -557,50 +676,74 @@ html:has(dialog[open]) {
   cursor: default;
 }
 
+/* Each row is a line of equal keys that always fills the width, so rows can
+   hold different numbers of keys without leaving a gap. */
 .gurmukhi-keyboard {
+  max-width: 600px;
+  margin: 1rem auto;
+  padding: 0.6rem;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.75rem;
-  margin: 1rem 0;
+  border-radius: 16px;
   background: var(--blue-light);
+  /* Quick repeated taps are typing, not a request to zoom. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.keyboard-controls {
+.keyboard-row {
+  --gap: 0.35rem;
   display: flex;
-  justify-content: flex-end;
-  gap: 0.4rem;
-  margin-bottom: 0.5rem;
+  gap: var(--gap);
+  margin-top: 0.4rem;
 }
 
-/* Every row is full. Ten across: 56 letters and vowel signs plus the two
-   symbols at double width make six rows, and the numerals are the seventh. */
-.keyboard-grid {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 0.3rem;
-  margin-bottom: 0.5rem;
+.gurmukhi-keyboard > :first-child > .keyboard-row:first-child {
+  margin-top: 0;
 }
 
+/* A breath between the two groups of five. */
+.keyboard-row.fives > :nth-child(6) {
+  margin-left: 0.3rem;
+}
 
 .keyboard-key {
-  width: 100%;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 2.6rem;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.1rem;
-  padding: 0.35rem 0.3rem 0.25rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
   background: var(--background);
   color: var(--foreground);
+  box-shadow: 0 1px 0 rgba(18, 55, 100, 0.28);
   cursor: pointer;
-  font-size: 1.05rem;
-  text-align: center;
+  font-family: inherit;
+  font-size: 1.3rem;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.keyboard-key:hover {
-  border-color: var(--orange-text);
-  color: var(--orange-text);
+/* Only where there is a pointer to hover: on a touch screen the style would
+   stay stuck on the last key pressed. */
+@media (hover: hover) {
+  .keyboard-key:hover {
+    background: #f6f9ff;
+    color: var(--blue);
+  }
+
+  .keyboard-key.enter:hover {
+    background: var(--blue-dark);
+    color: #fff;
+  }
+}
+
+.keyboard-key:active {
+  background: #c9d8f0;
+  box-shadow: none;
+  transform: translateY(1px);
 }
 
 /* The one place that wants the dotted circle: each vowel-sign key shows
@@ -610,24 +753,52 @@ html:has(dialog[open]) {
   line-height: 1.2;
 }
 
+/* Signs attach to a letter rather than standing alone, so they are told
+   apart from the letters at a glance. */
+.keyboard-key.sign {
+  color: var(--orange-text);
+}
 
-.keyboard-key.special {
-  color: var(--blue);
+.keyboard-row.numbers .keyboard-key {
+  font-size: 1.15rem;
+}
+
+.keyboard-key.ek-onkar {
+  flex-grow: 1.7;
+  color: var(--orange-text);
+}
+
+.keyboard-row.numbers .keyboard-key.ek-onkar {
+  font-size: 1.35rem;
+}
+
+.keyboard-key.command,
+.keyboard-key.space {
+  font-size: 0.95rem;
   font-weight: 600;
-  width: auto;
-  padding: 0.4rem 0.75rem;
+  color: var(--blue);
 }
 
-.keyboard-key.symbol {
-  grid-column: span 2;
+.keyboard-key.command {
+  flex-grow: 2;
+  background: #d3dff3;
 }
 
-.keyboard-key.space.above {
-  display: none;
+.keyboard-key.command:active {
+  background: #b5c8e8;
 }
 
-.keyboard-key.space.below {
-  width: 100%;
+.keyboard-key.space {
+  flex-grow: 5;
+}
+
+.keyboard-key.command.enter {
+  background: var(--blue);
+  color: #fff;
+}
+
+.keyboard-key.command.enter:active {
+  background: var(--blue-dark);
 }
 
 .filters-trigger {
@@ -1536,59 +1707,36 @@ html:has(dialog[open]) {
   }
 
   /* Wider keys, fewer to a row: ten across left them 27px wide. */
+  /* Docked to the bottom of the screen like the phone's own keyboard,
+     within reach of the thumbs and with the search box in view above it. */
   .gurmukhi-keyboard {
-    margin-inline: -0.5rem;
-    padding: 0.5rem;
+    position: fixed;
+    z-index: 96;
+    inset: auto 0 0;
+    max-width: none;
+    margin: 0;
+    padding: 0.5rem 0.25rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgba(18, 55, 100, 0.16);
   }
 
-  .keyboard-grid {
-    grid-template-columns: repeat(24, 1fr);
-    gap: 0.25rem;
+  .keyboard-row {
+    --gap: 0.25rem;
+    margin-top: 0.35rem;
   }
 
-  /* Ek Onkar across the top, seven rows of eight, then the danda at double
-     width with the numerals in two rows. */
-  .keyboard-key.letter {
-    grid-column: span 3;
-  }
-
-  .keyboard-key.symbol {
-    grid-column: span 8;
-  }
-
-  .keyboard-key.symbol.first {
-    grid-column: 1 / -1;
-  }
-
-  .keyboard-key.numeral {
-    grid-column: span 4;
-  }
-
-  .keyboard-grid.numerals {
-    grid-template-columns: repeat(5, 1fr);
-  }
-
-  .keyboard-grid.numerals .keyboard-key {
-    grid-column: span 1;
-  }
-
-  .keyboard-key.space.above {
-    display: flex;
-    flex: 1;
-  }
-
-  .keyboard-key.space.below {
-    display: none;
+  .keyboard-row.fives > :nth-child(6) {
+    margin-left: 0.2rem;
   }
 
   .keyboard-key {
     min-height: 2.75rem;
-    justify-content: center;
-    font-size: 1.2rem;
   }
 
-  .keyboard-key.special {
-    font-size: 1rem;
+  /* Room to scroll the search box up clear of the keyboard. */
+  .page:has(.gurmukhi-keyboard) {
+    padding-bottom: 28rem;
   }
 
   .reading-phrase {
