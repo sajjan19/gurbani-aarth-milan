@@ -126,7 +126,6 @@ function main() {
           if (typeof text !== "string" || !text.trim()) continue;
           const researcherId = researcherIds.get(r.key)!;
           insertTranslation.run(verseId, researcherId, text);
-          insertFts.run(text, verseId, "translation", researcherId);
           translationCount++;
         }
       }
@@ -156,6 +155,10 @@ function main() {
   // up leaves a WAL as large as the database itself sitting beside it.
   // Doing it explicitly keeps the deployed artifact to a single file.
   db.pragma("wal_checkpoint(TRUNCATE)");
+  // Leave a single, compacted file: no WAL sidecar for the deploy bundle to
+  // miss, and no free pages left over from the per-file commits.
+  db.pragma("journal_mode = DELETE");
+  db.exec("VACUUM");
   db.close();
 }
 

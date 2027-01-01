@@ -9,6 +9,16 @@ const nextConfig: NextConfig = {
     // nothing here.
     cpus: 1,
   },
+  // src/lib/db.ts opens data/gurbani.db by a path built at runtime, which
+  // file tracing can't follow, so ship it with every server route
+  // explicitly. The spreadsheets it's built from are only needed at build
+  // time and must stay out of the function bundles.
+  outputFileTracingIncludes: {
+    "/*": ["./data/gurbani.db"],
+  },
+  outputFileTracingExcludes: {
+    "/*": ["./data/source-xlsx/**/*", "./data/gurbani.db-*"],
+  },
 };
 
 export default nextConfig;

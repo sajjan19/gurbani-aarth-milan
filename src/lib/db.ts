@@ -9,9 +9,10 @@ declare global {
 }
 
 function openDb(): Database.Database {
-  const db = new Database(DB_PATH, { readonly: true, fileMustExist: true });
-  db.pragma("journal_mode = WAL");
-  return db;
+  // Opened read-only and left in its default rollback-journal mode: the
+  // deployed filesystem is read-only, and switching to WAL would need to
+  // write to the file and create -wal/-shm sidecars beside it.
+  return new Database(DB_PATH, { readonly: true, fileMustExist: true });
 }
 
 export function getDb(): Database.Database {
