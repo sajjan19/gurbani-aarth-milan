@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { Researcher, VerseResult } from "@/lib/search";
 import { ChevronIcon } from "@/components/icons";
@@ -79,7 +80,9 @@ export default function HukamnamaResults({
           returned is actually today's. */}
       {!isLatest && <p className="hukamnama-stale">{t.hukamnama.notToday}</p>}
       <p className="hukamnama-meta">
-        {t.hukamnama.ang} {n(pageNo)}
+        <Link href={`/read/${pageNo}`}>
+          {t.hukamnama.ang} {n(pageNo)}
+        </Link>
         {writerName && ` \u00b7 ${writerName}`}
         {raag && (
           <>

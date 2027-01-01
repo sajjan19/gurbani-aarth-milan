@@ -3,12 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { BookmarkIcon } from "./icons";
 import { useLanguage } from "./LanguageProvider";
 import LanguageToggle from "./LanguageToggle";
+import SettingsMenu from "./SettingsMenu";
 import type { Translation } from "@/lib/i18n";
 
-const NAV_LINKS: { href: string; key: keyof Translation["nav"] }[] = [
+type NavLink = { href: string; key: keyof Translation["nav"] };
+
+const NAV_LINKS: NavLink[] = [
   { href: "/", key: "search" },
+  { href: "/read", key: "read" },
   { href: "/hukamnama", key: "hukamnama" },
   { href: "/about", key: "about" },
   { href: "/feedback", key: "feedback" },
@@ -83,6 +88,26 @@ export default function SiteHeader() {
     };
   }, [menuOpen]);
 
+  function navLink(link: NavLink, icon?: React.ReactNode) {
+    const current =
+      pathname === link.href || (link.href !== "/" && pathname.startsWith(`${link.href}/`));
+    return (
+      <Link
+        key={link.href}
+        href={link.href}
+        className={current ? "active" : undefined}
+        // Marks the page for screen readers too, rather than leaving
+        // the underline as the only signal.
+        title={icon ? t.nav[link.key] : undefined}
+        aria-current={current ? "page" : undefined}
+        onClick={() => setMenuOpen(false)}
+      >
+        {icon}
+        {icon ? <span className="tool-label">{t.nav[link.key]}</span> : t.nav[link.key]}
+      </Link>
+    );
+  }
+
   return (
     <header className="site-header">
       <Link href="/" className="site-brand">
@@ -90,22 +115,11 @@ export default function SiteHeader() {
       </Link>
 
       <nav id="site-nav" ref={navRef} className={menuOpen ? "site-nav open" : "site-nav"}>
-        {NAV_LINKS.map((link) => {
-          const current = pathname === link.href;
-          return (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={current ? "active" : undefined}
-              // Marks the page for screen readers too, rather than leaving
-              // the underline as the only signal.
-              aria-current={current ? "page" : undefined}
-              onClick={() => setMenuOpen(false)}
-            >
-              {t.nav[link.key]}
-            </Link>
-          );
-        })}
+        <div className="site-links">{NAV_LINKS.map((link) => navLink(link))}</div>
+        <div className="site-tools">
+          {navLink({ href: "/saved", key: "saved" }, <BookmarkIcon />)}
+          <SettingsMenu />
+        </div>
       </nav>
 
       {/* Deliberately outside the nav so it stays visible on mobile instead of

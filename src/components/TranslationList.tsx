@@ -1,8 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import type { Researcher, VerseResult } from "@/lib/search";
 import { numberResearchers } from "@/lib/researcherNumbers";
+import { cite, versePath } from "@/lib/citation";
+import { ComparePair, ComparePickers } from "./Compare";
+import CopyButton from "./CopyButton";
+import { CopyIcon } from "./icons";
 import { useLanguage } from "./LanguageProvider";
+import VerseActions from "./VerseActions";
 
 // Wraps whatever `pattern` matches in <mark>. The pattern must have exactly
 // one capture group, so split() leaves the matches at the odd indices.
@@ -38,37 +44,71 @@ export default function TranslationList({
 }) {
   const { t, lang, n } = useLanguage();
 
+  const [comparing, setComparing] = useState(false);
+  const actions = (
+    <VerseActions verse={verse} comparing={comparing} onCompare={() => setComparing(!comparing)} />
+  );
+
+  // Chosen apart from the filter, so either can be used without the other.
+  if (comparing) {
+    return (
+      <>
+        {actions}
+        <ComparePickers researchers={researchers} />
+        <ComparePair verse={verse} researchers={researchers} />
+      </>
+    );
+  }
+
   if (selectedIds.size === 0) {
-    return <p className="no-translations">{t.filters.noTranslations}</p>;
+    return (
+      <>
+        {actions}
+        <p className="no-translations">{t.filters.noTranslations}</p>
+      </>
+    );
   }
 
   const numbers = numberResearchers(researchers);
   const byResearcher = new Map(verse.translations.map((tr) => [tr.researcherId, tr]));
 
   return (
-    <ul className="translation-list">
-      {researchers
-        .filter((r) => selectedIds.has(r.id))
-        .map((r) => {
-          const translation = byResearcher.get(r.id);
-          return (
-            <li key={r.id} lang={r.language}>
-              <span className="translation-source">
-                {n(numbers.get(r.id) ?? "")}. {r.displayName}:
-              </span>{" "}
-              {translation ? (
-                <Highlighted
-                  text={translation.text}
-                  pattern={r.language === "en" ? pattern : null}
-                />
-              ) : (
-                <span className="translation-absent" lang={lang}>
-                  {t.filters.noTranslationYet}
-                </span>
-              )}
-            </li>
-          );
-        })}
-    </ul>
+    <>
+      {actions}
+      <ul className="translation-list">
+        {researchers
+          .filter((r) => selectedIds.has(r.id))
+          .map((r) => {
+            const translation = byResearcher.get(r.id);
+            return (
+              <li key={r.id} lang={r.language}>
+                <div>
+                  <span className="translation-source">
+                    {n(numbers.get(r.id) ?? "")}. {r.displayName}:
+                  </span>{" "}
+                  {translation ? (
+                    <Highlighted
+                      text={translation.text}
+                      pattern={r.language === "en" ? pattern : null}
+                    />
+                  ) : (
+                    <span className="translation-absent" lang={lang}>
+                      {t.filters.noTranslationYet}
+                    </span>
+                  )}
+                </div>
+                {translation && (
+                  <CopyButton
+                    className="translation-copy"
+                    label={<CopyIcon />}
+                    title={t.verse.copyWith(r.displayName)}
+                    text={() => `${cite(verse, translation)}\n${location.origin}${versePath(verse)}`}
+                  />
+                )}
+              </li>
+            );
+          })}
+      </ul>
+    </>
   );
 }

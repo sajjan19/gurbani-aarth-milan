@@ -3,7 +3,7 @@
 import { CloseIcon } from "./icons";
 import { useLanguage } from "./LanguageProvider";
 
-/** `tab` names the tab a past search was made in, when that is another one. */
+/** `tab` names the tab a past search was made in. */
 export type SearchOption = { mode: string; q: string; past: boolean; tab?: string };
 
 export const OPTIONS_ID = "search-options";

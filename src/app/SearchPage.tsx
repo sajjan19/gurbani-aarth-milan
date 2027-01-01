@@ -123,8 +123,6 @@ function foldGurmukhiDigits(text: string): string {
 
 // How many past searches to list at once.
 const MAX_RECENT = 6;
-// And how many to show on the page itself, before the box is touched.
-const MAX_RECENT_ON_PAGE = 4;
 
 // The Guru Granth Sahib has 1430 pages (Angs).
 const MAX_PAGE = 1430;
@@ -556,7 +554,7 @@ export default function SearchPage({
         .slice(0, 2)
     : history.slice(0, MAX_RECENT);
   const options: SearchOption[] = [
-    ...pastShown.map((h) => ({ ...h, past: true, tab: h.mode === mode ? undefined : tabName(h.mode) })),
+    ...pastShown.map((h) => ({ ...h, past: true, tab: tabName(h.mode) })),
     ...completions
       .filter((q) => !pastShown.some((h) => h.q === q) && q !== typed)
       .slice(0, MAX_RECENT - pastShown.length)
@@ -696,23 +694,6 @@ export default function SearchPage({
         <p className="search-hint" id="search-hint">
           {t.search[current.hint]}
         </p>
-        {!urlQuery && !showKeyboard && history.length > 0 && (
-          <p className="search-examples">
-            {t.search.recentSearches}
-            {history.slice(0, MAX_RECENT_ON_PAGE).map((h) => (
-              <button
-                key={`${h.mode} ${h.q}`}
-                type="button"
-                className="search-example"
-                lang={/[a-z]/i.test(h.q) ? "en" : "pa"}
-                title={tabName(h.mode)}
-                onClick={() => chooseOption(h)}
-              >
-                {h.mode === "page" ? t.search.angNumber(h.q) : h.q}
-              </button>
-            ))}
-          </p>
-        )}
         {!urlQuery && !showKeyboard && (
           <p className="search-examples">
             {t.search.tryExample}

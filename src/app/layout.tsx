@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import { DISPLAY_SCRIPT } from "@/lib/display";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,11 +17,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    // The script sets the theme and text size on this element before React
+    // starts, which React would otherwise report as a mismatch.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: DISPLAY_SCRIPT }} />
+      </head>
       <body>
         <LanguageProvider>
           <SiteHeader />
           {children}
+          <SiteFooter />
           <ScrollToTopButton />
         </LanguageProvider>
       </body>

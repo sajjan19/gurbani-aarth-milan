@@ -251,6 +251,15 @@ export function searchByTranslation(
   };
 }
 
+export type AngLine = Pick<VerseResult, "id" | "verse" | "phrase">;
+
+/** The text of one Ang, without its translations. */
+export function getAngLines(ang: number): AngLine[] {
+  return getDb()
+    .prepare("SELECT id, verse, phrase FROM verses WHERE page = ? ORDER BY verse")
+    .all(ang) as AngLine[];
+}
+
 export function searchByPage(page: number, researcherIds: number[] | null): SearchPage {
   const rows = getDb()
     .prepare("SELECT id, page, verse, line, phrase FROM verses WHERE page = ? ORDER BY verse")
